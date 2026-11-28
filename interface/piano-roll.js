@@ -221,7 +221,26 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   botaoSelecionar.title = 'Selecionar várias notas';
   const botaoLoop = botaoComIcone(criar('button', 'botao botao-icone pr-loop'), 'loop', 'Loop');
   botaoLoop.title = 'Loop manual (arraste na régua)';
-  barra.append(voltar, botaoTocar, seletorBpm, botaoDesfazer, opcoes, botaoSelecionar, botaoLoop, botaoMais);
+  // Subir a seleção 1 semitom / 1 oitava (pedido do dono). Deitado ficam na barra de cima (a
+  // coluna não tem altura para mais botões); em pé, na linha de ferramentas embaixo. Por isso
+  // há 2 pares iguais e o CSS mostra um deles. Só aparecem no modo Selecionar.
+  const botoesSubir = [];
+  const parSubir = (classe) => {
+    const grupo = criar('div', `pr-subir ${classe}`);
+    grupo.hidden = true;
+    for (const [nome, rotulo, semitons] of [['St', 'Semitom acima', 1], ['Oct', 'Oitava acima', 12]]) {
+      const b = criar('button', 'botao pr-transpor');
+      b.innerHTML = `${icone('cima')}<span>${nome}</span>`;
+      b.setAttribute('aria-label', rotulo);
+      b.title = rotulo;
+      b.addEventListener('click', () => subirSelecionadas(semitons));
+      botoesSubir.push(b);
+      grupo.appendChild(b);
+    }
+    return grupo;
+  };
+  const subirNaBarra = parSubir('pr-subir-barra');
+  barra.append(voltar, botaoTocar, seletorBpm, botaoDesfazer, opcoes, subirNaBarra, botaoSelecionar, botaoLoop, botaoMais);
 
   // Coluna de ferramentas da seleção (à direita; em pé, uma linha embaixo). Só no modo Selecionar.
   const ferramentas = criar('div', 'pr-ferramentas');
@@ -238,7 +257,8 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   const botaoColar = ferramenta('colar', 'Colar');
   const botaoDuplicar = ferramenta('duplicar', 'Duplicar');
   const botaoApagar = ferramenta('lixeira', 'Apagar as selecionadas', 'pr-apagar');
-  ferramentas.append(contador, botaoTudo, botaoCopiar, botaoColar, botaoDuplicar, botaoApagar);
+  const subirNaLinha = parSubir('pr-subir-linha');
+  ferramentas.append(contador, botaoTudo, botaoCopiar, botaoColar, botaoDuplicar, botaoApagar, subirNaLinha);
 
   const corpo = criar('div', 'pr-corpo');
   const area = criar('div', 'pr-area');
@@ -377,6 +397,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     botaoSelecionar.classList.toggle('escolhido', ligar);
     botaoSelecionar.setAttribute('aria-pressed', ligar);
     ferramentas.hidden = !ligar;
+    subirNaBarra.hidden = subirNaLinha.hidden = !ligar;
     if (gesto?.tipo === 'retangulo') gesto = null;
     atualizarFerramentas();
     pedirDesenho();
@@ -386,6 +407,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     for (const n of selecionadas) if (!notas.includes(n)) selecionadas.delete(n);
     contador.textContent = selecionadas.size;
     botaoCopiar.disabled = botaoDuplicar.disabled = botaoApagar.disabled = selecionadas.size === 0;
+    for (const b of botoesSubir) b.disabled = selecionadas.size === 0;
     botaoColar.disabled = !copiado;
     botaoTudo.disabled = notas.length === 0;
   }
@@ -443,6 +465,26 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     if (!selecionadas.size) return;
     copiar();
     colar();
+  }
+  // Sobe as selecionadas (1 = semitom, 12 = oitava). Se a mais aguda passaria de G9, sobe só até
+  // onde todas cabem. Toques seguidos (< 800 ms) = 1 passo no Desfazer. Ouve-se a mais aguda.
+  let ultimaSubida = 0;
+  function subirSelecionadas(semitons) {
+    if (!selecionadas.size) return;
+    let maior = NOTA_MIN;
+    for (const n of selecionadas) maior = Math.max(maior, n[2]);
+    const anda = Math.min(semitons, NOTA_MAX - maior);
+    if (anda <= 0) return;
+    const agora = performance.now();
+    if (agora - ultimaSubida > 800) lembrar();
+    ultimaSubida = agora;
+    for (const n of selecionadas) n[2] += anda;
+    notasMudaram();
+    const nota = maior + anda;
+    tocarTecla(nota);
+    setTimeout(() => {
+      if (teclaTocando === nota && !gesto) soltarTecla();
+    }, OUVIR_AO_CRIAR);
   }
   botaoTudo.addEventListener('click', selecionarTudo);
   botaoCopiar.addEventListener('click', copiar);

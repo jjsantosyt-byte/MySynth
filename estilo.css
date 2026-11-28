@@ -4493,7 +4493,7 @@ html[data-tema='basico'] .pr-dica {
   background: var(--destaque);
   color: var(--texto-sobre-destaque);
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .piano-roll .pr-barra .pr-mais {
     display: inline-flex;
     align-items: center;
@@ -4576,6 +4576,60 @@ html[data-tema='basico'] .pr-dica {
 }
 html[data-tema='claro'] .piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
   color: #c62828;
+}
+/* Subir a seleção (▲ St / ▲ Oct): deitado na barra de cima, em pé na linha de ferramentas */
+.pr-subir {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.pr-subir[hidden] {
+  display: none;
+}
+.piano-roll .pr-barra .pr-subir-barra {
+  margin-left: auto;
+}
+.piano-roll .pr-barra .pr-subir-barra:not([hidden]) + .pr-selecionar {
+  margin-left: 0;
+}
+.pr-subir-linha {
+  display: none;
+}
+@media (orientation: portrait) {
+  .piano-roll .pr-barra .pr-subir-barra {
+    display: none;
+  }
+  .pr-subir-linha:not([hidden]) {
+    display: flex;
+  }
+  .pr-ferramentas,
+  .pr-subir {
+    gap: 4px;
+  }
+}
+.piano-roll .pr-barra .pr-transpor,
+.piano-roll .pr-ferramentas .pr-transpor {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 44px;
+  min-width: 44px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.piano-roll .pr-barra .pr-transpor .icone,
+.piano-roll .pr-transpor .icone {
+  width: 16px;
+  height: 16px;
+}
+.piano-roll .pr-transpor:disabled {
+  opacity: 0.35;
 }
 /* Quantas notas estão selecionadas (visor LCD pequeno) */
 .pr-contador {
