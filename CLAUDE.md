@@ -299,6 +299,17 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      393×760; sem erros. (Notas sobrepostas na mesma altura ainda são permitidas.)
    - Play/Stop num BOTÃO SÓ (28/11/2026, pedido do dono): `.pr-tocar` parado = ▶ (toca do
      começo), tocando = ■ em fundo verde (para); o botão Parar separado saiu.
+   - PREVIEW SEPARADO (28/11/2026, pedido do dono; motor versão 10): no Mono, o som de desenhar/
+     arrastar uma nota (e as teclas do piano roll) trocava a nota do loop. Agora o preview toca
+     numa voz própria fora do gerente: `VOZ_PREVIA` = 16, `TOTAL_VOZES` = 17 (arrays osciladores/
+     vozes/gerente, recriar, trocarSemEstalo, vozesTocando, processarBloco, soltarTudo); o gerente
+     segue com MAX_VOZES = 16. Exports `previaOn(nota)` (sem Glide/Legato; tocar outra = recomeça
+     nela) e `previaOff()`; recados 'previaOn' { nota } / 'previaOff'. O preview tem o ruído
+     próprio (mesmo com "1 ruído") e não muda a "dona" (Filtro Track, modulação dos efeitos). O
+     piano roll não usa mais notaOn/notaOff do principal.js (nem o Hold). Medido
+     (`_antigo/teste/teste-previa.js`, contra `_antigo/motor-v9.wasm`): sem preview, 9 cenários
+     da F4 + sequência Poly/Mono com dedo = IDÊNTICOS; Mono + loop + preview com Rand 0% =
+     "loop sozinho + preview sozinho" (−142 dB; no v9: +2,8 dB = o loop era trocado).
    PRÓXIMO: P3c (compassos 1–16, desfazer, guardar no aparelho; 3 pontinhos em 640).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 

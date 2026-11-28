@@ -1887,8 +1887,6 @@ const pianoRoll = criarPianoRoll({
   obterContexto: () => estado.contexto,
   ligarSom,
   garantirSom: garantirSomRodando,
-  notaOn, // tocar numa tecla do piano roll toca a nota (o mesmo caminho do teclado da tela)
-  notaOff,
 });
 document.getElementById('botao-piano-roll').addEventListener('click', () => pianoRoll.abrir());
 

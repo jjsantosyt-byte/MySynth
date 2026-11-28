@@ -411,6 +411,13 @@ class ProcessadorSynth extends AudioWorkletProcessor {
       case 'tudoOff':
         c.tudoOff();
         break;
+      // Preview do piano roll (voz própria no motor: não corta o loop, nem no Mono)
+      case 'previaOn':
+        c.previaOn(msg.nota);
+        break;
+      case 'previaOff':
+        c.previaOff();
+        break;
       // Sequenciador (piano roll): a música fica no C++, que dispara cada nota na amostra exata
       case 'sequencia':
         this.ponte.definirSequencia(msg.notas, msg.comprimento);

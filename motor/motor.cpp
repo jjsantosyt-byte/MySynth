@@ -44,7 +44,11 @@
 namespace {
 
 constexpr int BLOCO = 128;        // amostras por bloco de áudio
-constexpr int MAX_VOZES = 16;
+constexpr int MAX_VOZES = 16;    // vozes do gerente (as notas tocadas e as do piano roll)
+// + 1 voz só para o "preview" do piano roll (ouvir a nota ao criar/arrastar): fica fora do
+// gerente, então não rouba nem corta as notas do loop (nem no Mono)
+constexpr int VOZ_PREVIA = MAX_VOZES;
+constexpr int TOTAL_VOZES = MAX_VOZES + 1;
 constexpr int N_OSC = 3;          // A, B, C
 constexpr int MAX_UNISON = 16;
 constexpr int FATOR_WARP = 2;     // com Warp, as contas são feitas em taxa dobrada
@@ -686,7 +690,7 @@ struct OscVoz {
   }
 };
 
-OscVoz osciladores[MAX_VOZES][N_OSC];
+OscVoz osciladores[TOTAL_VOZES][N_OSC];
 
 // =================== F2a: modulação e envelopes ===================
 
@@ -1579,7 +1583,7 @@ struct Voz {
   }
 };
 
-Voz vozes[MAX_VOZES];
+Voz vozes[TOTAL_VOZES];
 
 // ---------- Filtro Track (efeito; igual ao antigo dsp/efeitos/filtro-track.js) ----------
 // Filtro no som já somado de todas as notas, com o Cutoff em NOTAS que pode acompanhar a
@@ -2997,7 +3001,7 @@ bool temInvalido(int tamanho) {
 // ================= Funções que o JavaScript chama =================
 
 // Versão do motor em C++ (sobe a cada etapa; o JavaScript mostra no console).
-EXPORTAR int versao() { return 9; }
+EXPORTAR int versao() { return 10; }
 
 static void efeitoZerar(int ef); // (mais abaixo)
 static void iniciarF4();         // (no fim)
@@ -3406,7 +3410,7 @@ struct EstadoVoz {
   Glide pendenteGlide;
   bool ruidoNovo;   // nota nova com ataque: o ruído recomeça
 };
-EstadoVoz gerente[MAX_VOZES];
+EstadoVoz gerente[TOTAL_VOZES];
 
 // Opções (a tela manda ao ligar e quando mudam: definirGerente)
 enum { G_MODO, G_VOZES, G_LEGATO, G_GLIDE, G_GLIDE_SEMPRE };
@@ -3627,7 +3631,7 @@ static void roubarVoz(int v, double nota, int idade, Glide glide) {
 
 static void soltarTudo() {
   qtdPresas = 0;
-  for (int v = 0; v < MAX_VOZES; v++) {
+  for (int v = 0; v < TOTAL_VOZES; v++) { // (solta o preview também)
     gerente[v].temPendente = false;
     soltarVoz(v);
   }
@@ -3743,7 +3747,7 @@ static void notaOffMono(double nota) {
 // Vozes recriadas do zero (depois de um conserto): voltam com o tipo e o liga/desliga dos
 // filtros que estavam escolhidos
 static void recriarVozes() {
-  for (int v = 0; v < MAX_VOZES; v++) {
+  for (int v = 0; v < TOTAL_VOZES; v++) {
     gerente[v] = { false, 0, false, 0, false, 0, 0, SEM_GLIDE, false };
     vozZerar(v);
   }
@@ -3766,7 +3770,7 @@ static void trocarSemEstalo(bool algumaAtiva) {
       continue;
     }
     bool silencio = true;
-    for (int v = 0; v < MAX_VOZES; v++) {
+    for (int v = 0; v < TOTAL_VOZES; v++) {
       if (vozAtiva(v) && osciladores[v][k].nivel > 0.001) silencio = false;
     }
     if (!algumaAtiva || silencio) {
@@ -3795,7 +3799,7 @@ static void processarVoz(int v, int tamanho) {
     g.ruidoNovo = false;
   }
   Voz& voz = vozes[v];
-  voz.processar(v, tamanho, sorteioRuido, dona == v);
+  voz.processar(v, tamanho, sorteioRuido, dona == v || v == VOZ_PREVIA); // (o preview tem o ruído dele)
   float* e = saidaFinal[0];
   float* d = saidaFinal[1];
   for (int i = 0; i < tamanho; i++) {
@@ -3875,6 +3879,16 @@ EXPORTAR void notaOff(double nota) {
 EXPORTAR void tudoOff() {
   for (bool& d : peloDedo) d = false;
   soltarTudo();
+}
+
+// Preview do piano roll: uma nota por vez na voz VOZ_PREVIA, fora do gerente (não rouba
+// nem corta o loop, nem no Mono; sem Glide/Legato). Tocar outra = recomeça nela.
+EXPORTAR void previaOn(double nota) {
+  if (!(nota >= 0 && nota <= 127)) return;
+  iniciarVoz(VOZ_PREVIA, nota, ++contador, true, SEM_GLIDE);
+}
+EXPORTAR void previaOff() {
+  if (gerente[VOZ_PREVIA].segurada) soltarVoz(VOZ_PREVIA);
 }
 
 // ---------- Sequenciador (piano roll, P2a): funções ----------
@@ -4014,7 +4028,7 @@ EXPORTAR float* enderecoSaida() { return &saidaFinal[0][0]; } // esquerda; direi
 // Vozes tocando agora (medidor de desempenho)
 EXPORTAR int vozesTocando() {
   int n = 0;
-  for (int v = 0; v < MAX_VOZES; v++) n += vozAtiva(v) ? 1 : 0;
+  for (int v = 0; v < TOTAL_VOZES; v++) n += vozAtiva(v) ? 1 : 0;
   return n;
 }
 
@@ -4040,12 +4054,12 @@ EXPORTAR int processarBloco(int tamanho, int qtdVolume) {
 
   // Notas (só se alguma estiver soando)
   bool algumaAtiva = false;
-  for (int v = 0; v < MAX_VOZES; v++) algumaAtiva = algumaAtiva || vozAtiva(v);
+  for (int v = 0; v < TOTAL_VOZES; v++) algumaAtiva = algumaAtiva || vozAtiva(v);
   trocarSemEstalo(algumaAtiva);
   int consertos = 0;
   if (algumaAtiva) {
     vozesComecarBloco(tamanho);
-    for (int v = 0; v < MAX_VOZES; v++) {
+    for (int v = 0; v < TOTAL_VOZES; v++) {
       if (vozAtiva(v)) processarVoz(v, tamanho);
     }
     // Proteção: uma conta inválida numa voz se espalharia para sempre (tudo mudo)

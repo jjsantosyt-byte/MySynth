@@ -60,8 +60,7 @@ function criar(tag, classe, texto) {
 //   obterContexto(): o AudioContext (relógio do som)
 //   ligarSom(): liga o som (Promise) — o Play liga o som se precisar
 //   garantirSom(): religa o áudio se o sistema pausou
-//   notaOn(nota) / notaOff(nota): tocar uma nota (as teclas do piano à esquerda)
-export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom, notaOn, notaOff }) {
+export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom }) {
   let notas = []; // começa vazio (decisão do dono)
   let grade = 0.25; // passo da grade em tempos (padrão 1/16; 0 = Off)
   let ultimaDuracao = 1; // nota nova nasce com o tamanho da última nota mexida (começa: 1 tempo)
@@ -307,15 +306,23 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   function tocarTecla(nota) {
     if (nota < NOTA_MIN || nota > NOTA_MAX) return;
     soltarTecla(); // (só uma nota de cada vez: nunca deixa uma presa)
-    if (obterSynth()) garantirSom();
-    else ligarSom(); // (a nota começa assim que o som ligar)
     teclaTocando = nota;
-    notaOn(nota);
+    // O "preview" toca numa voz própria do motor: não corta as notas do loop (nem no Mono)
+    const synth = obterSynth();
+    if (synth) {
+      garantirSom();
+      synth.port.postMessage({ tipo: 'previaOn', nota });
+    } else {
+      // Som ainda desligado: liga e toca, se o dedo ainda estiver na mesma nota
+      ligarSom().then(() => {
+        if (teclaTocando === nota) obterSynth()?.port.postMessage({ tipo: 'previaOn', nota });
+      });
+    }
     pedirDesenho();
   }
   function soltarTecla() {
     if (teclaTocando === null) return;
-    notaOff(teclaTocando);
+    obterSynth()?.port.postMessage({ tipo: 'previaOff' });
     teclaTocando = null;
     pedirDesenho();
   }
