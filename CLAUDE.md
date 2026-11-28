@@ -273,8 +273,10 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      linha (altura da nota 10–44, padrão 18) }; 1ª abertura centraliza nas notas (vazio = C4);
      `limitarVista`, `zoomEm` (ponto debaixo do dedo fica parado). Toques: 2 dedos = rolar + zoom
      (só na direção em que os dedos estavam afastados > 40 px); 1 dedo nas teclas = toca a nota
-     (notaOn/notaOff do principal.js, liga o som se precisar) e, se arrastar > 8 px, vira rolagem
-     em pé; 1 dedo na régua = rolar de lado; 1 dedo na grade = reservado p/ P3b. PC: rodinha
+     e DESLIZAR vai tocando nota por nota (pedido do dono; notaOn/notaOff do principal.js, liga o
+     som se precisar); 1 dedo na régua = rolar de lado; 1 dedo ARRASTANDO na grade (> 8 px,
+     `ARRASTO`) = rolar para todos os lados, tocando ou parado (pedido do dono); na P3b: toque
+     rápido no vazio = cria nota, arrastar uma nota = move/estica. PC: rodinha
      rola (Shift = de lado), Ctrl + rodinha = zoom de lado, Ctrl+Shift/Alt + rodinha = em pé.
      Desenha só o que aparece (recortes por parte); semicolcheias somem com < 6 px; nomes em
      todas as teclas brancas com linha ≥ 24 px; nome da nota gruda na borda se ela começa antes;

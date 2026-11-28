@@ -8,9 +8,10 @@
 // sozinha onde desenhar a linha (o motor avisa onde a música estava num instante do relógio).
 // Decisão do dono: o loop só toca com esta tela aberta (sair dela para a música).
 // (P3a: a grade tem as 128 notas e a tela mostra um pedaço dela — a "vista". Para andar:
-//  2 dedos rolam e dão zoom; 1 dedo nas teclas rola para cima/baixo; 1 dedo na régua rola
-//  para os lados; no PC, rodinha = rolar e Ctrl + rodinha = zoom. 1 dedo na grade fica
-//  guardado para editar as notas (P3b). Tocar numa tecla do piano toca a nota.
+//  1 dedo arrastando na grade rola para todos os lados (tocando ou parado); 2 dedos rolam e
+//  dão zoom; 1 dedo na régua rola para os lados; no PC, rodinha = rolar e Ctrl + rodinha =
+//  zoom. Tocar/deslizar nas teclas do piano toca as notas (igual ao teclado do synth).
+//  Na P3b: tocar rápido no vazio cria nota; arrastar uma nota move/estica.
 //  As notas ainda são o loop fixo de 1 compasso; editar notas é a P3b.)
 
 import { criarSeletor } from './seletor.js';
@@ -38,7 +39,7 @@ const LINHA_MIN = 10; // altura de cada linha de nota (px): zoom em pé
 const LINHA_MAX = 44;
 const LINHA_PADRAO = 18;
 const TEMPO_MAX = 480; // zoom para os lados: no máximo 480 px por tempo (a mínima: a música inteira cabe)
-const ARRASTO_TECLA = 8; // px: mexeu mais que isso na tecla = está rolando, não tocando
+const ARRASTO = 8; // px: o dedo mexeu mais que isso na grade = está rolando (menos = é um toque)
 
 const NOMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const ehPreta = (nota) => [1, 3, 6, 8, 10].includes(nota % 12);
@@ -322,10 +323,11 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     if (p.y < REGUA) {
       gesto = { tipo: 'regua', x: p.x, xAntes: vista.x };
     } else if (p.x < m.teclas) {
-      gesto = { tipo: 'teclas', y: p.y, yAntes: vista.y, rolando: false };
+      gesto = { tipo: 'teclas' };
       tocarTecla(notaEm(p.y));
     } else {
-      gesto = { tipo: 'grade' }; // (P3b: criar/mover/esticar/apagar notas)
+      // (P3b: tocar rápido no vazio cria nota; arrastar uma nota move/estica)
+      gesto = { tipo: 'grade', x: p.x, y: p.y, xAntes: vista.x, yAntes: vista.y, rolando: false };
     }
   });
   canvas.addEventListener('pointermove', (evento) => {
@@ -341,12 +343,19 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       limitarVista(m);
       pedirDesenho();
     } else if (gesto.tipo === 'teclas') {
-      const dy = p.y - gesto.y;
-      if (!gesto.rolando && Math.abs(dy) > ARRASTO_TECLA) {
-        gesto.rolando = true; // virou rolagem: a nota para
+      // Deslizar nas teclas vai tocando nota por nota (igual ao teclado do synth)
+      const nota = notaEm(p.y);
+      if (nota !== teclaTocando && nota >= NOTA_MIN && nota <= NOTA_MAX && p.y >= REGUA) {
         soltarTecla();
+        tocarTecla(nota);
       }
+    } else if (gesto.tipo === 'grade') {
+      // 1 dedo arrastando na grade rola para todos os lados (mexeu pouco = é um toque: P3b)
+      const dx = p.x - gesto.x;
+      const dy = p.y - gesto.y;
+      if (!gesto.rolando && Math.hypot(dx, dy) > ARRASTO) gesto.rolando = true;
       if (gesto.rolando) {
+        vista.x = gesto.xAntes - dx / vista.pxTempo;
         vista.y = gesto.yAntes - dy;
         limitarVista(m);
         pedirDesenho();
