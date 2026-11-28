@@ -16,6 +16,8 @@ const DESENHOS = {
   // Piano roll: tocar (triângulo) e parar (quadrado)
   tocar: 'M5 3L13 8L5 13Z',
   parar: 'M4 4H12V12H4Z',
+  // "Mais opções": 3 pontinhos (traços de comprimento quase zero com ponta redonda)
+  mais: 'M3.5 8H3.6M8 8H8.1M12.5 8H12.6',
   // Desenhos genéricos (não são as logos das marcas): nota musical e tela com "play"
   nota: 'M6 12.5V3.5L13 2V11M6 12.5A2 1.6 0 1 1 2 12.5A2 1.6 0 1 1 6 12.5ZM13 11A2 1.6 0 1 1 9 11A2 1.6 0 1 1 13 11Z',
   video: 'M2 3.5H14V12.5H2ZM6.5 5.8V10.2L10.3 8Z',

@@ -4467,10 +4467,56 @@ html[data-tema='basico'] .pr-dica {
 .pr-dica[hidden] {
   display: none;
 }
-/* Em pé: a barra vira 2 linhas (a Grade desce) */
-@media (orientation: portrait) and (max-width: 640px) {
-  .pr-barra {
-    flex-wrap: wrap;
+/* Grade + Compassos: na barra; em telas até 760 px, numa caixinha aberta pelo botão ⋯ */
+.pr-barra {
+  position: relative; /* referência para a caixinha */
+}
+.pr-opcoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pr-mais {
+  display: none;
+}
+.piano-roll .pr-mais .icone {
+  stroke-width: 3.2;
+}
+@media (max-width: 760px) {
+  .piano-roll .pr-barra .pr-mais {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+  }
+  .pr-opcoes {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 6px;
+    z-index: 5;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    background: var(--cartao);
+    border: 1px solid var(--cartao-borda);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --c: 10px; /* cantos cortados em 45° */
+    clip-path: polygon(
+      var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+      calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+    );
+  }
+  .pr-opcoes.aberta {
+    display: flex;
+  }
+  .pr-opcoes .pr-grade {
+    margin-left: 0;
+  }
+  html[data-tema='basico'] .pr-opcoes {
+    clip-path: none;
+    border-radius: 12px;
   }
 }
 

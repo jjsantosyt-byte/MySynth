@@ -11,13 +11,17 @@
 //  1 dedo arrastando na grade rola para todos os lados (tocando ou parado); 2 dedos rolam e
 //  dão zoom; 1 dedo na régua rola para os lados; no PC, rodinha = rolar e Ctrl + rodinha =
 //  zoom. Tocar/deslizar nas teclas do piano toca as notas (igual ao teclado do synth).
-//  Na P3b: tocar rápido no vazio cria nota; arrastar uma nota move/estica.
-//  As notas ainda são o loop fixo de 1 compasso; editar notas é a P3b.)
+//  P3b: tocar rápido no vazio cria nota; arrastar uma nota move/estica; toque duplo apaga.
+//  P3c: Compassos (1–16), Desfazer próprio (botão e Ctrl+Z) e a música guardada no aparelho.)
 
 import { criarSeletor } from './seletor.js';
 import { icone, botaoComIcone } from './icones.js';
 
-const COMPRIMENTO = 4; // tempos (1 compasso de 4/4)
+const TEMPOS_POR_COMPASSO = 4; // 4/4
+const MAX_COMPASSOS = 16;
+const CHAVE_GUARDADO = 'mysynth.pianoroll.v1'; // a música fica guardada no aparelho (localStorage)
+const MAX_DESFAZER = 50;
+const MAX_NOTAS = 2048; // (o mesmo limite do motor)
 const DIVISOES = 4; // linhas da grade por tempo (semicolcheias)
 
 // Cada nota: [início, duração, nota MIDI], em tempos (1 = uma semínima).
@@ -60,13 +64,43 @@ function criar(tag, classe, texto) {
 //   obterContexto(): o AudioContext (relógio do som)
 //   ligarSom(): liga o som (Promise) — o Play liga o som se precisar
 //   garantirSom(): religa o áudio se o sistema pausou
+// Lê a música guardada no aparelho, conferindo tudo (dado estranho = ignorado). Sem nada: null.
+function lerGuardado() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAVE_GUARDADO));
+    if (!d || typeof d !== 'object') return null;
+    const inteiro = (v, min, max, padrao) =>
+      Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : padrao;
+    const compassos = inteiro(d.compassos, 1, MAX_COMPASSOS, 1);
+    const notas = (Array.isArray(d.notas) ? d.notas : [])
+      .filter(
+        (n) =>
+          Array.isArray(n) &&
+          Number.isFinite(n[0]) && n[0] >= 0 &&
+          Number.isFinite(n[1]) && n[1] > 0 &&
+          Number.isInteger(n[2]) && n[2] >= 0 && n[2] <= 127
+      )
+      .slice(0, MAX_NOTAS)
+      .map((n) => [n[0], n[1], n[2]]);
+    const grade = GRADES.some(([passo]) => passo === d.grade) ? d.grade : 0.25;
+    return { notas, compassos, bpm: inteiro(d.bpm, 20, 300, 120), grade };
+  } catch {
+    return null; // (sem permissão / JSON quebrado)
+  }
+}
+
 export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom }) {
-  let notas = []; // começa vazio (decisão do dono)
-  let grade = 0.25; // passo da grade em tempos (padrão 1/16; 0 = Off)
+  const guardado = lerGuardado();
+  let notas = guardado?.notas ?? []; // sem nada guardado: começa vazio (decisão do dono)
+  let compassos = guardado?.compassos ?? 1; // tamanho da música (1 a 16 compassos de 4/4)
+  const comprimento = () => compassos * TEMPOS_POR_COMPASSO; // em tempos
+  let grade = guardado?.grade ?? 0.25; // passo da grade em tempos (padrão 1/16; 0 = Off)
   let ultimaDuracao = 1; // nota nova nasce com o tamanho da última nota mexida (começa: 1 tempo)
   let notaAtiva = null; // a nota que o dedo está arrastando (desenhada com contorno)
   let ultimoToque = null; // { nota, quando }: para o toque duplo que apaga
-  let bpm = 120;
+  const historico = []; // Desfazer: "fotos" { notas, compassos } de antes de cada mudança
+  let esperaGuardar = 0; // (o seletor do BPM já chama guardar() ao nascer)
+  let bpm = guardado?.bpm ?? 120;
   let tocando = false;
   let relogio = null; // { posicao, tempo, bpm }: onde a música estava num instante do relógio
   let synthComNotas = null; // o motor que já recebeu as notas
@@ -104,9 +138,37 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     aoMudar: (valor) => {
       bpm = valor;
       obterSynth()?.port.postMessage({ tipo: 'seqBpm', bpm });
+      guardar();
     },
   });
   seletorBpm.classList.add('pr-bpm');
+  const botaoDesfazer = botaoComIcone(criar('button', 'botao botao-icone pr-desfazer'), 'desfazer', 'Desfazer');
+  botaoDesfazer.disabled = true;
+  // Compassos: tamanho da música (1 a 16). Diminuir não apaga as notas que ficaram de fora:
+  // elas só param de tocar e aparecem de novo se os compassos voltarem.
+  let ultimaMudancaCompassos = 0;
+  const seletorCompassos = criarSeletor({
+    rotulo: 'Compassos',
+    min: 1,
+    max: MAX_COMPASSOS,
+    padrao: compassos,
+    rotuloAoLado: true,
+    pixelsPorPasso: 12,
+    ler: () => compassos,
+    aoMudar: (valor) => {
+      if (valor === compassos) return;
+      // Vários passos seguidos (setas/arrastar) = um passo só no Desfazer
+      const agora = performance.now();
+      if (agora - ultimaMudancaCompassos > 800) lembrar();
+      ultimaMudancaCompassos = agora;
+      const m = medir();
+      const cabiaTudo = vista.pxTempo <= m.larguraGrade / comprimento() + 0.5;
+      compassos = valor;
+      if (cabiaTudo) vista.pxTempo = 0; // estava vendo a música inteira: continua vendo
+      notasMudaram();
+    },
+  });
+  seletorCompassos.classList.add('pr-compassos');
   // Grade: 1/4 · 1/8 · 1/16 · Off (botões de escolha, como os tipos de filtro)
   const caixaGrade = criar('div', 'pr-grade');
   const botoesGrade = criar('div', 'grupo-botoes');
@@ -117,6 +179,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       grade = passo;
       marcarGrade();
       pedirDesenho();
+      guardar();
     });
     b.dataset.passo = passo;
     botoesGrade.appendChild(b);
@@ -126,13 +189,31 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
   marcarGrade();
   caixaGrade.append(criar('span', 'pr-rotulo', 'Grade'), botoesGrade);
-  barra.append(voltar, botaoTocar, seletorBpm, caixaGrade);
+  // Grade e Compassos ficam juntos: na barra (telas largas) ou na caixinha do botão de
+  // 3 pontinhos (telas até 700 px de largura; o CSS decide)
+  const opcoes = criar('div', 'pr-opcoes');
+  opcoes.append(caixaGrade, seletorCompassos);
+  const botaoMais = botaoComIcone(criar('button', 'botao botao-icone pr-mais'), 'mais', 'Mais opções');
+  botaoMais.setAttribute('aria-expanded', 'false');
+  function abrirOpcoes(abrir) {
+    opcoes.classList.toggle('aberta', abrir);
+    botaoMais.setAttribute('aria-expanded', abrir);
+  }
+  botaoMais.addEventListener('click', () => abrirOpcoes(!opcoes.classList.contains('aberta')));
+  // Tocar fora da caixinha fecha
+  document.addEventListener('pointerdown', (evento) => {
+    if (opcoes.classList.contains('aberta') && !opcoes.contains(evento.target) && !botaoMais.contains(evento.target)) {
+      abrirOpcoes(false);
+    }
+  });
+  barra.append(voltar, botaoTocar, seletorBpm, botaoDesfazer, opcoes, botaoMais);
 
   const area = criar('div', 'pr-area');
   const canvas = criar('canvas', 'pr-canvas');
   const cabeca = criar('div', 'pr-cabeca'); // a linha verde (só ela se mexe: sem redesenhar a grade)
   // Dica com a grade vazia (some quando houver notas)
   const dica = criar('div', 'pr-dica', 'Toque na grade para criar uma nota');
+  dica.hidden = notas.length > 0;
   area.append(canvas, cabeca, dica);
   tela.append(barra, area);
   document.body.appendChild(tela);
@@ -149,12 +230,31 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     soltarTecla();
     dedos.clear();
     gesto = null;
+    abrirOpcoes(false);
     tela.hidden = true;
   }
   voltar.addEventListener('click', fechar);
-  document.addEventListener('keydown', (evento) => {
-    if (!tela.hidden && evento.key === 'Escape') fechar();
-  });
+  botaoDesfazer.addEventListener('click', desfazer);
+  // Teclado do PC com o piano roll aberto: Esc fecha; Ctrl/Cmd+Z desfaz AQUI. Escuta antes de
+  // todo o resto (fase de captura na janela), para o Desfazer geral do synth não receber.
+  // Refazer (Ctrl+Shift+Z / Ctrl+Y) não existe aqui: é engolido, para não mexer no som escondido.
+  window.addEventListener(
+    'keydown',
+    (evento) => {
+      if (tela.hidden) return;
+      if (evento.key === 'Escape') {
+        if (opcoes.classList.contains('aberta')) abrirOpcoes(false);
+        else fechar();
+        return;
+      }
+      const tecla = evento.key.toLowerCase();
+      if (!(evento.ctrlKey || evento.metaKey) || (tecla !== 'z' && tecla !== 'y')) return;
+      evento.preventDefault();
+      evento.stopImmediatePropagation();
+      if (tecla === 'z' && !evento.shiftKey && !evento.repeat) desfazer();
+    },
+    true
+  );
   // (App no fundo: o principal.js pausa o áudio inteiro, então a música pausa junto e continua
   // de onde estava ao voltar; a linha também, porque o relógio do som fica parado.)
   new ResizeObserver(() => tela.hidden || pedirDesenho()).observe(area);
@@ -165,13 +265,50 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   function enviarNotas() {
     const synth = obterSynth();
     synthComNotas = synth || null;
-    synth?.port.postMessage({ tipo: 'sequencia', notas, comprimento: COMPRIMENTO });
+    synth?.port.postMessage({ tipo: 'sequencia', notas, comprimento: comprimento() });
   }
   // Toda mudança nas notas passa por aqui
   function notasMudaram() {
     enviarNotas();
+    guardar();
     dica.hidden = notas.length > 0;
     pedirDesenho();
+  }
+
+  // ---------- Guardar no aparelho ----------
+  // Guarda a música (notas, compassos, BPM, grade) 0,3 s depois da última mudança
+  function guardar() {
+    clearTimeout(esperaGuardar);
+    esperaGuardar = setTimeout(() => {
+      try {
+        localStorage.setItem(CHAVE_GUARDADO, JSON.stringify({ versao: 1, notas, compassos, bpm, grade }));
+      } catch {
+        // (janela anônima / aparelho cheio: vale só até fechar o app)
+      }
+    }, 300);
+  }
+
+  // ---------- Desfazer ----------
+  // Tira uma "foto" de como estava, ANTES de mudar (criar, apagar, arrastar, compassos)
+  function lembrar() {
+    historico.push({ notas: notas.map((n) => [...n]), compassos });
+    if (historico.length > MAX_DESFAZER) historico.shift();
+    botaoDesfazer.disabled = false;
+  }
+  function desfazer() {
+    const foto = historico.pop();
+    botaoDesfazer.disabled = historico.length === 0;
+    if (!foto) return;
+    soltarTecla();
+    notaAtiva = null;
+    ultimoToque = null;
+    if (gesto?.tipo === 'nota') gesto = null; // (desfez no meio de um arrasto: o arrasto termina)
+    notas = foto.notas;
+    if (foto.compassos !== compassos) {
+      compassos = foto.compassos;
+      seletorCompassos.sincronizar();
+    }
+    notasMudaram();
   }
 
   // ---------- Play / Stop ----------
@@ -219,7 +356,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     const atraso = (contexto.baseLatency || 0) + (contexto.outputLatency || 0);
     const passou = Math.max(0, contexto.currentTime - atraso - relogio.tempo);
     const posicao = relogio.posicao + (passou * relogio.bpm) / 60;
-    return posicao % COMPRIMENTO;
+    return posicao % comprimento();
   }
   function andar() {
     quadro = 0;
@@ -268,10 +405,10 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
   // Mantém o zoom dentro dos limites e a vista dentro da grade (sem passar das pontas)
   function limitarVista(m) {
-    const tempoMin = m.larguraGrade / COMPRIMENTO; // menos zoom possível: a música inteira cabe
+    const tempoMin = m.larguraGrade / comprimento(); // menos zoom possível: a música inteira cabe
     const tempoMax = Math.max(tempoMin, TEMPO_MAX);
     vista.pxTempo = Math.min(Math.max(vista.pxTempo || tempoMin, tempoMin), tempoMax);
-    vista.x = Math.min(Math.max(vista.x, 0), Math.max(0, COMPRIMENTO - m.larguraGrade / vista.pxTempo));
+    vista.x = Math.min(Math.max(vista.x, 0), Math.max(0, comprimento() - m.larguraGrade / vista.pxTempo));
     vista.linha = Math.min(Math.max(vista.linha, LINHA_MIN), LINHA_MAX);
     vista.y = Math.min(Math.max(vista.y, 0), Math.max(0, TOTAL_NOTAS * vista.linha - m.alturaGrade));
   }
@@ -474,8 +611,10 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     const altura = notaEm(p.y);
     if (p.x < m.x0 || altura < NOTA_MIN || altura > NOTA_MAX) return;
     const inicio = Math.max(0, grudar(tempoEm(p.x, m), Math.floor));
-    if (inicio >= COMPRIMENTO) return;
-    const duracao = Math.min(ultimaDuracao, COMPRIMENTO - inicio);
+    if (inicio >= comprimento()) return;
+    if (notas.length >= MAX_NOTAS) return;
+    const duracao = Math.min(ultimaDuracao, comprimento() - inicio);
+    lembrar();
     notas.push([inicio, duracao, altura]);
     notasMudaram();
     // Ouve a nota nova por um instante
@@ -492,13 +631,17 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     const [ini0, dur0, alt0] = antes;
     let [inicio, duracao, altura] = antes;
     if (gesto.modo === 'mover') {
-      inicio = Math.min(Math.max(0, grudar(ini0 + anda)), COMPRIMENTO - dur0);
+      inicio = Math.min(Math.max(0, grudar(ini0 + anda)), comprimento() - dur0);
       altura = Math.min(NOTA_MAX, Math.max(NOTA_MIN, alt0 - Math.round((p.y - gesto.y) / vista.linha)));
     } else {
       const menor = Math.min(dur0, grade || DURACAO_MIN_LIVRE);
-      duracao = Math.min(Math.max(menor, grudar(ini0 + dur0 + anda) - ini0), COMPRIMENTO - ini0);
+      duracao = Math.min(Math.max(menor, grudar(ini0 + dur0 + anda) - ini0), comprimento() - ini0);
     }
     if (inicio === nota[0] && duracao === nota[1] && altura === nota[2]) return;
+    if (!gesto.lembrou) {
+      lembrar(); // (o arrasto inteiro = um passo só no Desfazer)
+      gesto.lembrou = true;
+    }
     if (altura !== nota[2]) {
       soltarTecla(); // mudou de altura: ouve a nota nova
       tocarTecla(altura);
@@ -514,6 +657,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   function tocouNaNota(nota) {
     const agora = performance.now();
     if (ultimoToque && ultimoToque.nota === nota && agora - ultimoToque.quando < TOQUE_DUPLO) {
+      lembrar();
       notas = notas.filter((n) => n !== nota);
       ultimoToque = null;
       notasMudaram();
@@ -616,7 +760,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     // Só as notas e tempos que aparecem na tela são desenhados
     const topo = Math.min(NOTA_MAX, Math.floor(NOTA_MAX + 1 - vista.y / linha));
     const baixo = Math.max(NOTA_MIN, Math.floor(NOTA_MAX - (vista.y + alturaGrade) / linha));
-    const tempoFim = Math.min(COMPRIMENTO, vista.x + larguraGrade / pxTempo);
+    const tempoFim = Math.min(comprimento(), vista.x + larguraGrade / pxTempo);
 
     // ----- Grade (recortada na parte dela) -----
     ctx.save();
@@ -690,7 +834,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     ctx.clip();
     ctx.fillStyle = cores.nota;
     ctx.globalAlpha = 0.45;
-    ctx.fillRect(xDe(0), REGUA - 4, COMPRIMENTO * pxTempo, 4);
+    ctx.fillRect(xDe(0), REGUA - 4, comprimento() * pxTempo, 4);
     ctx.globalAlpha = 1;
     ctx.textBaseline = 'alphabetic';
     for (let t = Math.floor(vista.x); t < tempoFim; t++) {

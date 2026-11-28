@@ -310,7 +310,21 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      (`_antigo/teste/teste-previa.js`, contra `_antigo/motor-v9.wasm`): sem preview, 9 cenários
      da F4 + sequência Poly/Mono com dedo = IDÊNTICOS; Mono + loop + preview com Rand 0% =
      "loop sozinho + preview sozinho" (−142 dB; no v9: +2,8 dB = o loop era trocado).
-   PRÓXIMO: P3c (compassos 1–16, desfazer, guardar no aparelho; 3 pontinhos em 640).
+   - P3c (28/11/2026, FEITA, em teste): barra [‹ Synth][▶][BPM][↶][Grade · Compassos][⋯].
+     COMPASSOS 1–16 (`.pr-compassos`, seletor 12 px/passo; `comprimento()` = compassos × 4
+     tempos): diminuir NÃO apaga as notas de fora (só param de tocar/aparecer e voltam se
+     aumentar); se a vista mostrava a música inteira, continua mostrando. DESFAZER próprio
+     (`.pr-desfazer`, ícone desfazer; `historico` de fotos { notas, compassos }, máx. 50; `lembrar()`
+     ANTES de criar/apagar/1º passo de cada arrasto/compassos — vários cliques em < 800 ms = 1
+     passo); Ctrl/Cmd+Z com o piano roll aberto desfaz aqui (escuta na captura da janela;
+     Ctrl+Shift+Z/Ctrl+Y engolidos, sem refazer). GUARDAR: localStorage `mysynth.pianoroll.v1`
+     { versao, notas, compassos, bpm, grade }, 0,3 s depois de cada mudança; `lerGuardado()`
+     confere tudo (máx. 2048 notas). O histórico do Desfazer não é guardado. ⋯ (`.pr-mais`, ícone
+     novo `mais`): até 760 px de largura, Grade + Compassos (`.pr-opcoes`) vão para uma caixinha
+     abaixo da barra, à direita (fecha tocando fora, no ⋯ ou Esc). Textos novos: Compassos, Mais
+     opções. Testado: 800×360 (tudo na barra), 640×360 e 393×760 (caixinha dentro da tela), criar
+     → arrastar → compassos → 3 desfazer certos, recarregar o app traz a música de volta.
+   PRÓXIMO: P4 (acabamento: seleção de várias notas, copiar/colar, botão Loop — precisa do motor).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
 **LFO DESENHADO (29/09/2026, plano aprovado: L1 motor → L2 editor → L3 acabamento).** Decidido:
