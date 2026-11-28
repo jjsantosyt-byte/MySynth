@@ -377,6 +377,12 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      Só no modo Selecionar. Deitado ficam na BARRA de cima (`.pr-subir-barra`, antes do
      Selecionar); em pé, na linha de ferramentas (`.pr-subir-linha`; gap 4 px em pé). O ⋯ (Grade)
      agora vale até 760 px de largura (no 740 a barra apertava o "‹ Synth").
+   - SEGURAR PARA SELECIONAR (28/11/2026, pedido do dono, como na área de trabalho do Windows):
+     no modo normal, dedo PARADO 500 ms (`SEGURAR`, `segurarParaSelecionar`) liga o modo
+     Selecionar sozinho (vibra 15 ms onde dá): no vazio o gesto vira retângulo (arrastar já
+     seleciona, nada é criado); numa nota ela entra na seleção e arrastar a leva. Mexeu antes,
+     soltou ou 2º dedo = nada. Toque rápido continua criando nota; arrastar rápido continua rolando.
+     (O dono achou que o ▲▼ tinha quebrado "segurar para selecionar", mas isso nunca existia.)
    PRÓXIMO: o dono decide.
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 

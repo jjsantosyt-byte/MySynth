@@ -59,6 +59,7 @@ const LINHA_PADRAO = 18;
 const TEMPO_MAX = 480; // zoom para os lados: no máximo 480 px por tempo (a mínima: a música inteira cabe)
 const ARRASTO = 8; // px: o dedo mexeu mais que isso na grade = está rolando (menos = é um toque)
 const ARRASTO_NOTA = 5; // px: mexeu mais que isso numa nota = está arrastando (menos = é um toque)
+const SEGURAR = 500; // ms com o dedo parado na grade = liga o modo Selecionar sozinho
 
 const NOMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const ehPreta = (nota) => [1, 3, 6, 8, 10].includes(nota % 12);
@@ -735,15 +736,43 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
         ultimaDuracao = nota[1];
         if (achada.modo === 'mover') tocarTecla(nota[2]);
         else pedirDesenho(); // (contorno da nota pega)
+        if (!modoSelecao) segurarParaSelecionar(gesto);
       } else if (modoSelecao) {
         // Modo Selecionar, no vazio: arrastar desenha o retângulo; tocar tira a seleção
         gesto = { tipo: 'retangulo', x: p.x, y: p.y, desenhando: false, caixa: null };
       } else {
         // Vazio: arrastar rola; tocar rápido (sem arrastar) cria uma nota (no fim do toque)
         gesto = { tipo: 'grade', x: p.x, y: p.y, xAntes: vista.x, yAntes: vista.y, rolando: false };
+        segurarParaSelecionar(gesto);
       }
     }
   });
+  // Segurar o dedo PARADO por meio segundo (como na área de trabalho do Windows) liga o modo
+  // Selecionar sozinho: no vazio, arrastar em seguida já desenha o retângulo (e nada é criado);
+  // numa nota, ela entra na seleção e arrastar leva as selecionadas. Mexeu antes (rolando /
+  // arrastando a nota), soltou ou pôs o 2º dedo = não acontece nada.
+  function segurarParaSelecionar(g) {
+    setTimeout(() => {
+      if (gesto !== g || modoSelecao || dedos.size !== 1) return;
+      if (g.tipo === 'grade' && g.rolando) return;
+      if (g.tipo === 'nota' && g.mexeu) return;
+      try {
+        navigator.vibrate?.(15); // (um toquinho, nos aparelhos que deixam)
+      } catch {
+        // (sem vibração)
+      }
+      ligarSelecao(true);
+      if (g.tipo === 'grade') {
+        gesto = { tipo: 'retangulo', x: g.x, y: g.y, desenhando: false, caixa: null };
+      } else {
+        selecionadas.add(g.nota);
+        g.grupo = [{ nota: g.nota, antes: [...g.nota] }];
+        g.jaEstava = false; // (soltar sem mexer não tira da seleção)
+        atualizarFerramentas();
+        pedirDesenho();
+      }
+    }, SEGURAR);
+  }
   // Qual alça do loop manual está debaixo do dedo (x na régua): 'ini', 'fim', 'faixa' ou null
   function alcaNoPonto(x, m) {
     const xIni = m.x0 + (loop.ini - vista.x) * vista.pxTempo;
