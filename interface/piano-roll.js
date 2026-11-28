@@ -7,7 +7,11 @@
 // amostra exata, sem depender da tela. A tela só manda as notas, o BPM e Play/Stop, e calcula
 // sozinha onde desenhar a linha (o motor avisa onde a música estava num instante do relógio).
 // Decisão do dono: o loop só toca com esta tela aberta (sair dela para a música).
-// (P2: as notas são um loop fixo de 1 compasso; editar notas é a próxima etapa.)
+// (P3a: a grade tem as 128 notas e a tela mostra um pedaço dela — a "vista". Para andar:
+//  2 dedos rolam e dão zoom; 1 dedo nas teclas rola para cima/baixo; 1 dedo na régua rola
+//  para os lados; no PC, rodinha = rolar e Ctrl + rodinha = zoom. 1 dedo na grade fica
+//  guardado para editar as notas (P3b). Tocar numa tecla do piano toca a nota.
+//  As notas ainda são o loop fixo de 1 compasso; editar notas é a P3b.)
 
 import { criarSeletor } from './seletor.js';
 import { icone, botaoComIcone } from './icones.js';
@@ -25,6 +29,17 @@ export const LOOP_FIXO = [
   ...[59, 62, 67].map((nota) => [3, 0.9, nota]),
 ];
 
+// A grade: as 128 notas MIDI (as mesmas que o motor aceita)
+const NOTA_MIN = 0;
+const NOTA_MAX = 127;
+const TOTAL_NOTAS = NOTA_MAX - NOTA_MIN + 1;
+const REGUA = 20; // altura da régua (px)
+const LINHA_MIN = 10; // altura de cada linha de nota (px): zoom em pé
+const LINHA_MAX = 44;
+const LINHA_PADRAO = 18;
+const TEMPO_MAX = 480; // zoom para os lados: no máximo 480 px por tempo (a mínima: a música inteira cabe)
+const ARRASTO_TECLA = 8; // px: mexeu mais que isso na tecla = está rolando, não tocando
+
 const NOMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const ehPreta = (nota) => [1, 3, 6, 8, 10].includes(nota % 12);
 const nomeNota = (nota) => NOMES[nota % 12] + (Math.floor(nota / 12) - 1);
@@ -41,7 +56,8 @@ function criar(tag, classe, texto) {
 //   obterContexto(): o AudioContext (relógio do som)
 //   ligarSom(): liga o som (Promise) — o Play liga o som se precisar
 //   garantirSom(): religa o áudio se o sistema pausou
-export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom }) {
+//   notaOn(nota) / notaOff(nota): tocar uma nota (as teclas do piano à esquerda)
+export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom, notaOn, notaOff }) {
   let notas = LOOP_FIXO;
   let bpm = 120;
   let tocando = false;
@@ -51,6 +67,12 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   let geometria = null;
   let acesas = ''; // teclas acesas (as notas tocando agora), para só redesenhar quando mudam
   let cores = null;
+  let pedido = 0; // desenho pedido para o próximo quadro (junta vários pedidos num desenho só)
+  // A vista (o pedaço da grade que aparece):
+  //   x = o tempo que fica na borda esquerda da grade; pxTempo = pixels por tempo (zoom de lado)
+  //   y = quantos px da grade inteira ficaram para cima (0 = nota mais aguda no topo)
+  //   linha = altura de cada nota em px (zoom em pé). y null = centralizar nas notas ao desenhar.
+  const vista = { x: 0, pxTempo: 0, y: null, linha: LINHA_PADRAO };
 
   // ---------- Montagem ----------
   const tela = criar('section', 'piano-roll');
@@ -96,6 +118,9 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   function fechar() {
     if (tela.hidden) return;
     parar(); // decisão do dono: sair do piano roll para a música
+    soltarTecla();
+    dedos.clear();
+    gesto = null;
     tela.hidden = true;
   }
   voltar.addEventListener('click', fechar);
@@ -104,7 +129,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   });
   // (App no fundo: o principal.js pausa o áudio inteiro, então a música pausa junto e continua
   // de onde estava ao voltar; a linha também, porque o relógio do som fica parado.)
-  new ResizeObserver(() => tela.hidden || desenhar()).observe(area);
+  new ResizeObserver(() => tela.hidden || pedirDesenho()).observe(area);
 
   // ---------- Play / Stop ----------
   async function tocar() {
@@ -164,10 +189,15 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     acenderTeclas(posicao);
     quadro = requestAnimationFrame(andar);
   }
+  let ultimaPosicao = 0; // (para recolocar a linha quando a vista muda com a música parada)
   function moverCabeca(posicao) {
+    ultimaPosicao = posicao;
     if (!geometria) return;
-    const x = geometria.x0 + (posicao / COMPRIMENTO) * geometria.largura;
-    cabeca.style.transform = `translateX(${x.toFixed(1)}px)`;
+    const x = geometria.x0 + (posicao - vista.x) * vista.pxTempo;
+    // Fora da parte mostrada (rolou para os lados), a linha some
+    const fora = x < geometria.x0 - 1 || x > geometria.x0 + geometria.largura + 1;
+    if (cabeca.hidden !== fora) cabeca.hidden = fora;
+    if (!fora) cabeca.style.transform = `translateX(${x.toFixed(1)}px)`;
   }
   // As teclas das notas que estão tocando ficam acesas (redesenha só quando mudam)
   function acenderTeclas(posicao) {
@@ -180,6 +210,184 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     acesas = agora;
     desenhar();
   }
+
+  // ---------- A vista: medidas, limites e zoom ----------
+  // Medidas da tela agora (px): onde fica cada parte
+  function medir() {
+    const largura = area.clientWidth;
+    const altura = area.clientHeight;
+    const teclas = largura <= 700 ? 40 : 46; // largura das teclas do piano
+    return {
+      largura,
+      altura,
+      teclas,
+      x0: teclas,
+      larguraGrade: largura - teclas,
+      alturaGrade: altura - REGUA,
+    };
+  }
+  // Mantém o zoom dentro dos limites e a vista dentro da grade (sem passar das pontas)
+  function limitarVista(m) {
+    const tempoMin = m.larguraGrade / COMPRIMENTO; // menos zoom possível: a música inteira cabe
+    const tempoMax = Math.max(tempoMin, TEMPO_MAX);
+    vista.pxTempo = Math.min(Math.max(vista.pxTempo || tempoMin, tempoMin), tempoMax);
+    vista.x = Math.min(Math.max(vista.x, 0), Math.max(0, COMPRIMENTO - m.larguraGrade / vista.pxTempo));
+    vista.linha = Math.min(Math.max(vista.linha, LINHA_MIN), LINHA_MAX);
+    vista.y = Math.min(Math.max(vista.y, 0), Math.max(0, TOTAL_NOTAS * vista.linha - m.alturaGrade));
+  }
+  // Põe as notas da música no meio da tela, em pé (sem notas: o Dó central, C4)
+  function centralizar(m) {
+    const alturas = notas.map((n) => n[2]);
+    const meio = alturas.length ? (Math.max(...alturas) + Math.min(...alturas)) / 2 : 60;
+    vista.y = (NOTA_MAX - meio + 0.5) * vista.linha - m.alturaGrade / 2;
+  }
+  // Zoom (fx de lado, fy em pé) mantendo parado o ponto (px, py) que está debaixo do dedo/mouse
+  function zoomEm(m, fx, fy, px, py) {
+    const tempo = vista.x + (px - m.x0) / vista.pxTempo;
+    const linhas = (py - REGUA + vista.y) / vista.linha;
+    vista.pxTempo *= fx;
+    vista.linha *= fy;
+    limitarVista(m);
+    vista.x = tempo - (px - m.x0) / vista.pxTempo;
+    vista.y = linhas * vista.linha - (py - REGUA);
+    limitarVista(m);
+  }
+  const notaEm = (y) => Math.floor(NOTA_MAX + 1 - (y - REGUA + vista.y) / vista.linha);
+
+  // ---------- Toques: rolar, zoom e as teclas do piano ----------
+  const dedos = new Map(); // pointerId → { x, y } (px dentro da área)
+  let gesto = null; // o que o toque atual está fazendo: 'regua' | 'teclas' | 'pinca' | 'grade'
+  let teclaTocando = null; // nota tocada pela tecla do piano (enquanto o dedo segura)
+
+  function pontoDe(evento) {
+    const r = area.getBoundingClientRect();
+    return { x: evento.clientX - r.left, y: evento.clientY - r.top };
+  }
+  function tocarTecla(nota) {
+    if (nota < NOTA_MIN || nota > NOTA_MAX) return;
+    if (obterSynth()) garantirSom();
+    else ligarSom(); // (a nota começa assim que o som ligar)
+    teclaTocando = nota;
+    notaOn(nota);
+    pedirDesenho();
+  }
+  function soltarTecla() {
+    if (teclaTocando === null) return;
+    notaOff(teclaTocando);
+    teclaTocando = null;
+    pedirDesenho();
+  }
+  // 2 dedos: guarda como estava no começo; cada movimento refaz a partir daí
+  function comecarPinca() {
+    const [a, b] = [...dedos.values()];
+    gesto = {
+      tipo: 'pinca',
+      meio: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      dx: Math.abs(a.x - b.x),
+      dy: Math.abs(a.y - b.y),
+      antes: { ...vista },
+    };
+  }
+  function moverPinca() {
+    const [a, b] = [...dedos.values()];
+    const m = medir();
+    const meio = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    // Só dá zoom na direção em que os dedos estavam afastados (pinça de lado = zoom de lado...)
+    const fx = gesto.dx > 40 ? Math.abs(a.x - b.x) / gesto.dx : 1;
+    const fy = gesto.dy > 40 ? Math.abs(a.y - b.y) / gesto.dy : 1;
+    Object.assign(vista, gesto.antes);
+    zoomEm(m, fx || 1, fy || 1, gesto.meio.x, gesto.meio.y);
+    // e os 2 dedos andando juntos arrastam a grade
+    vista.x -= (meio.x - gesto.meio.x) / vista.pxTempo;
+    vista.y -= meio.y - gesto.meio.y;
+    limitarVista(m);
+    pedirDesenho();
+  }
+
+  canvas.addEventListener('pointerdown', (evento) => {
+    const p = pontoDe(evento);
+    try {
+      canvas.setPointerCapture(evento.pointerId);
+    } catch {
+      // (alguns aparelhos recusam; o toque funciona do mesmo jeito)
+    }
+    dedos.set(evento.pointerId, p);
+    if (dedos.size === 2) {
+      soltarTecla();
+      comecarPinca();
+      return;
+    }
+    if (dedos.size > 2) return;
+    const m = medir();
+    if (p.y < REGUA) {
+      gesto = { tipo: 'regua', x: p.x, xAntes: vista.x };
+    } else if (p.x < m.teclas) {
+      gesto = { tipo: 'teclas', y: p.y, yAntes: vista.y, rolando: false };
+      tocarTecla(notaEm(p.y));
+    } else {
+      gesto = { tipo: 'grade' }; // (P3b: criar/mover/esticar/apagar notas)
+    }
+  });
+  canvas.addEventListener('pointermove', (evento) => {
+    if (!dedos.has(evento.pointerId)) return;
+    const p = pontoDe(evento);
+    dedos.set(evento.pointerId, p);
+    if (!gesto) return;
+    const m = medir();
+    if (gesto.tipo === 'pinca') {
+      if (dedos.size >= 2) moverPinca();
+    } else if (gesto.tipo === 'regua') {
+      vista.x = gesto.xAntes - (p.x - gesto.x) / vista.pxTempo;
+      limitarVista(m);
+      pedirDesenho();
+    } else if (gesto.tipo === 'teclas') {
+      const dy = p.y - gesto.y;
+      if (!gesto.rolando && Math.abs(dy) > ARRASTO_TECLA) {
+        gesto.rolando = true; // virou rolagem: a nota para
+        soltarTecla();
+      }
+      if (gesto.rolando) {
+        vista.y = gesto.yAntes - dy;
+        limitarVista(m);
+        pedirDesenho();
+      }
+    }
+  });
+  function fimDoToque(evento) {
+    if (!dedos.delete(evento.pointerId)) return;
+    if (gesto?.tipo === 'teclas') soltarTecla();
+    // Depois da pinça, o dedo que sobrou não faz nada até sair da tela (não edita sem querer)
+    if (dedos.size === 0) gesto = null;
+  }
+  canvas.addEventListener('pointerup', fimDoToque);
+  canvas.addEventListener('pointercancel', fimDoToque);
+
+  // PC: rodinha = rolar (Shift = para os lados); Ctrl + rodinha = zoom de lado (também a pinça
+  // do touchpad); Ctrl + Shift (ou Alt) + rodinha = zoom em pé
+  canvas.addEventListener(
+    'wheel',
+    (evento) => {
+      evento.preventDefault();
+      const m = medir();
+      const p = pontoDe(evento);
+      const escala = evento.deltaMode === 1 ? 16 : evento.deltaMode === 2 ? m.alturaGrade : 1;
+      const dx = evento.deltaX * escala;
+      const dy = evento.deltaY * escala;
+      if (evento.ctrlKey || evento.metaKey) {
+        const fator = Math.exp(-(dy || dx) * 0.002);
+        if (evento.shiftKey || evento.altKey) zoomEm(m, 1, fator, p.x, p.y);
+        else zoomEm(m, fator, 1, p.x, p.y);
+      } else if (evento.shiftKey) {
+        vista.x += (dx || dy) / vista.pxTempo;
+      } else {
+        vista.y += dy;
+        vista.x += dx / vista.pxTempo;
+      }
+      limitarVista(m);
+      pedirDesenho();
+    },
+    { passive: false }
+  );
 
   // ---------- Desenho ----------
   function lerCores() {
@@ -221,99 +429,134 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     ctx.closePath();
   }
 
+  function pedirDesenho() {
+    if (!pedido) pedido = requestAnimationFrame(desenhar);
+  }
+
   function desenhar() {
+    if (pedido) cancelAnimationFrame(pedido);
+    pedido = 0;
     if (tela.hidden || !cores) return;
-    const largura = area.clientWidth;
-    const altura = area.clientHeight;
-    if (!largura || !altura) return;
+    const m = medir();
+    if (m.larguraGrade <= 0 || m.alturaGrade <= 0) return;
+    if (vista.y === null) centralizar(m);
+    limitarVista(m);
+    const { largura, altura, teclas, x0, larguraGrade, alturaGrade } = m;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(largura * dpr);
     canvas.height = Math.round(altura * dpr);
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Faixa de notas mostrada: da mais grave à mais aguda do loop, com 1 de folga
-    const alturas = notas.map((n) => n[2]);
-    const topo = Math.max(...alturas) + 1;
-    const baixo = Math.min(...alturas) - 1;
-    const linhas = topo - baixo + 1;
-    const teclas = largura <= 700 ? 40 : 46; // largura das teclas do piano
-    const regua = 20;
-    const x0 = teclas;
-    const larguraGrade = largura - teclas;
-    const alturaLinha = (altura - regua) / linhas;
-    const passos = COMPRIMENTO * DIVISOES;
-    const celula = larguraGrade / passos;
+    const linha = vista.linha;
+    const pxTempo = vista.pxTempo;
     geometria = { x0, largura: larguraGrade };
-    const yDa = (nota) => regua + (topo - nota) * alturaLinha;
+    const yDa = (nota) => REGUA + (NOTA_MAX - nota) * linha - vista.y;
+    const xDe = (tempo) => x0 + (tempo - vista.x) * pxTempo;
+    // Só as notas e tempos que aparecem na tela são desenhados
+    const topo = Math.min(NOTA_MAX, Math.floor(NOTA_MAX + 1 - vista.y / linha));
+    const baixo = Math.max(NOTA_MIN, Math.floor(NOTA_MAX - (vista.y + alturaGrade) / linha));
+    const tempoFim = Math.min(COMPRIMENTO, vista.x + larguraGrade / pxTempo);
 
+    // ----- Grade (recortada na parte dela) -----
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, REGUA, larguraGrade, alturaGrade);
+    ctx.clip();
     // Fundo das linhas (linha de tecla preta mais escura) e separação entre oitavas
     for (let nota = topo; nota >= baixo; nota--) {
       const y = yDa(nota);
       ctx.fillStyle = ehPreta(nota) ? cores.linhaEscura : cores.linhaClara;
-      ctx.fillRect(x0, y, larguraGrade, alturaLinha);
+      ctx.fillRect(x0, y, larguraGrade, linha);
       ctx.fillStyle = nota % 12 === 0 ? cores.guiaForte : cores.fina;
-      ctx.fillRect(x0, y + alturaLinha - 1, larguraGrade, 1);
+      ctx.fillRect(x0, y + linha - 1, larguraGrade, 1);
     }
-    // Linhas em pé: semicolcheia fraca, tempo média, compasso forte
-    for (let p = 0; p <= passos; p++) {
-      const x = Math.min(x0 + p * celula, largura - 1);
-      ctx.fillStyle = p % passos === 0 ? cores.guiaForte : p % DIVISOES === 0 ? cores.guia : cores.fina;
-      ctx.fillRect(Math.round(x), regua, p % passos === 0 ? 2 : 1, altura - regua);
+    // Linhas em pé: semicolcheia fraca (some quando fica muito junta), tempo média, compasso forte
+    const celula = pxTempo / DIVISOES;
+    const porCompasso = 4 * DIVISOES;
+    const passoIni = Math.floor(vista.x * DIVISOES);
+    const passoFim = Math.ceil(tempoFim * DIVISOES);
+    for (let p = passoIni; p <= passoFim; p++) {
+      const compasso = p % porCompasso === 0;
+      const tempo = p % DIVISOES === 0;
+      if (!compasso && !tempo && celula < 6) continue;
+      const x = Math.min(xDe(p / DIVISOES), largura - 1);
+      ctx.fillStyle = compasso ? cores.guiaForte : tempo ? cores.guia : cores.fina;
+      ctx.fillRect(Math.round(x), REGUA, compasso ? 2 : 1, alturaGrade);
     }
     // Notas
     const tocandoAgora = new Set(acesas ? acesas.split(',').map(Number) : []);
-    ctx.font = `700 ${Math.min(10, alturaLinha - 3)}px system-ui, sans-serif`;
+    if (teclaTocando !== null) tocandoAgora.add(teclaTocando);
+    ctx.font = `700 ${Math.min(11, linha - 3)}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     for (const [inicio, duracao, nota] of notas) {
-      const x = x0 + (inicio / COMPRIMENTO) * larguraGrade + 1;
-      const w = (duracao / COMPRIMENTO) * larguraGrade - 2;
+      if (nota > topo || nota < baixo || inicio > tempoFim || inicio + duracao < vista.x) continue;
+      const x = xDe(inicio) + 1;
+      const w = duracao * pxTempo - 2;
       const y = yDa(nota) + 1;
-      const h = alturaLinha - 2;
+      const h = linha - 2;
       caixa(ctx, x, y, w, h, 3);
       ctx.fillStyle = cores.nota;
       ctx.fill();
-      if (w > 30 && h >= 11) {
+      // Nome da nota (se a nota começa antes da parte mostrada, o nome fica grudado na borda)
+      const xTexto = Math.max(x, x0) + 4;
+      if (x + w - xTexto > 26 && h >= 11) {
         ctx.fillStyle = cores.textoNota;
-        ctx.fillText(nomeNota(nota), x + 4, y + h / 2 + 0.5);
+        ctx.fillText(nomeNota(nota), xTexto, y + h / 2 + 0.5);
       }
     }
-    // Régua: número do compasso e dos tempos + faixa do loop
+    ctx.restore();
+
+    // ----- Régua: número do compasso e dos tempos + faixa do loop -----
     ctx.fillStyle = cores.barra;
-    ctx.fillRect(0, 0, largura, regua);
+    ctx.fillRect(0, 0, largura, REGUA);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, 0, larguraGrade, REGUA);
+    ctx.clip();
     ctx.fillStyle = cores.nota;
     ctx.globalAlpha = 0.45;
-    ctx.fillRect(x0, regua - 4, larguraGrade, 4);
+    ctx.fillRect(xDe(0), REGUA - 4, COMPRIMENTO * pxTempo, 4);
     ctx.globalAlpha = 1;
     ctx.textBaseline = 'alphabetic';
-    for (let t = 0; t < COMPRIMENTO; t++) {
-      const x = x0 + t * DIVISOES * celula;
-      ctx.fillStyle = t === 0 ? cores.texto : cores.suave;
-      ctx.font = t === 0 ? '700 11px system-ui, sans-serif' : '9px system-ui, sans-serif';
-      ctx.fillText(t === 0 ? '1' : `1.${t + 1}`, x + 4, regua - 7);
+    for (let t = Math.floor(vista.x); t < tempoFim; t++) {
+      const compasso = Math.floor(t / 4) + 1;
+      const doCompasso = t % 4 === 0;
+      if (!doCompasso && pxTempo < 28) continue; // (tempos muito juntos: só o número do compasso)
+      ctx.fillStyle = doCompasso ? cores.texto : cores.suave;
+      ctx.font = doCompasso ? '700 11px system-ui, sans-serif' : '9px system-ui, sans-serif';
+      ctx.fillText(doCompasso ? `${compasso}` : `${compasso}.${(t % 4) + 1}`, xDe(t) + 4, REGUA - 7);
     }
-    // Teclas do piano (as que estão tocando acendem) e o nome dos Dós
+    ctx.restore();
+
+    // ----- Teclas do piano (as que estão tocando acendem) e o nome das notas -----
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, REGUA, teclas, alturaGrade);
+    ctx.clip();
     ctx.fillStyle = cores.preta;
-    ctx.fillRect(0, regua, teclas, altura - regua);
-    ctx.font = `700 ${Math.min(10, alturaLinha - 2)}px system-ui, sans-serif`;
+    ctx.fillRect(0, REGUA, teclas, alturaGrade);
+    ctx.font = `700 ${Math.min(10, linha - 2)}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     for (let nota = topo; nota >= baixo; nota--) {
       const y = yDa(nota);
       const preta = ehPreta(nota);
       ctx.fillStyle = tocandoAgora.has(nota) ? cores.nota : preta ? cores.preta : cores.branca;
-      ctx.fillRect(0, y + 0.5, preta ? teclas * 0.62 : teclas - 1, alturaLinha - 1);
-      if (nota % 12 === 0 && alturaLinha >= 9) {
-        ctx.fillStyle = cores.preta;
-        ctx.fillText(nomeNota(nota), teclas - 4, y + alturaLinha / 2);
+      ctx.fillRect(0, y + 0.5, preta ? teclas * 0.62 : teclas - 1, linha - 1);
+      // Nome: sempre nos Dós; com as linhas bem altas (zoom), em todas as teclas brancas
+      if ((nota % 12 === 0 && linha >= 9) || (!preta && linha >= 24)) {
+        ctx.fillStyle = nota % 12 === 0 ? cores.preta : cores.suave;
+        ctx.fillText(nomeNota(nota), teclas - 4, y + linha / 2);
       }
     }
+    ctx.restore();
     ctx.textAlign = 'left';
     ctx.fillStyle = cores.barra;
-    ctx.fillRect(0, 0, teclas, regua);
+    ctx.fillRect(0, 0, teclas, REGUA);
 
-    cabeca.style.top = `${regua - 8}px`;
-    if (!tocando) moverCabeca(0);
+    cabeca.style.top = `${REGUA - 8}px`;
+    moverCabeca(ultimaPosicao);
   }
 
   return { abrir, fechar, receber, aberto: () => !tela.hidden };

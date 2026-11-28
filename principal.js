@@ -1887,6 +1887,8 @@ const pianoRoll = criarPianoRoll({
   obterContexto: () => estado.contexto,
   ligarSom,
   garantirSom: garantirSomRodando,
+  notaOn, // tocar numa tecla do piano roll toca a nota (o mesmo caminho do teclado da tela)
+  notaOff,
 });
 document.getElementById('botao-piano-roll').addEventListener('click', () => pianoRoll.abrir());
 
@@ -2073,7 +2075,7 @@ teclado.addEventListener('contextmenu', (evento) => evento.preventDefault());
 // chegando normalmente. (Botões comuns ficam de fora: eles precisam do toque nativo para o clique;
 // a barra de volume também, porque é uma barra do próprio navegador. O botão "M" dos Macros tem
 // cara de ficha, mas é um botão comum: sem o toque nativo ele nunca abria o painel no celular.)
-const SEGURADOS = '#teclado, .knob, .tela-onda, .seletor-numero, .ficha:not(#botao-macros), .envelope-arrastavel';
+const SEGURADOS = '#teclado, .knob, .tela-onda, .seletor-numero, .ficha:not(#botao-macros), .envelope-arrastavel, .pr-canvas';
 document.addEventListener(
   'touchstart',
   (evento) => {

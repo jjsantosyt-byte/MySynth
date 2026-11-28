@@ -265,8 +265,23 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      recados certos; barra sem sobrepor em 640×360, 800×360, 852×340 e 393×760; piano roll em
      800×360, 640×360, em pé, inglês + Claro. FALTA: ouvir no celular (o painel do navegador do
      Claude pausa o áudio sozinho; ritmo firme por minutos só dá para conferir no aparelho).
-   PRÓXIMO: P3 (editor de notas: criar/mover/esticar/apagar, grade 1/4·1/8·1/16·Off, compassos,
-     rolar/zoom com 2 dedos, desfazer, guardar no aparelho).
+   P3 (28/11/2026, plano aprovado: P3a vista → P3b editar notas → P3c compassos/desfazer/guardar).
+     Decidido: piano roll começa VAZIO (o LOOP_FIXO sai na P3b); seleção múltipla, copiar/colar e
+     botão Loop (precisa ajuste no motor) ficam para a P4; o motor não muda na P3.
+   - P3a (28/11/2026, FEITA, em teste): grade com as 128 notas; `vista` { x (tempo na borda
+     esquerda), pxTempo (zoom de lado: mín. = música inteira cabe, máx. 480), y (px rolados),
+     linha (altura da nota 10–44, padrão 18) }; 1ª abertura centraliza nas notas (vazio = C4);
+     `limitarVista`, `zoomEm` (ponto debaixo do dedo fica parado). Toques: 2 dedos = rolar + zoom
+     (só na direção em que os dedos estavam afastados > 40 px); 1 dedo nas teclas = toca a nota
+     (notaOn/notaOff do principal.js, liga o som se precisar) e, se arrastar > 8 px, vira rolagem
+     em pé; 1 dedo na régua = rolar de lado; 1 dedo na grade = reservado p/ P3b. PC: rodinha
+     rola (Shift = de lado), Ctrl + rodinha = zoom de lado, Ctrl+Shift/Alt + rodinha = em pé.
+     Desenha só o que aparece (recortes por parte); semicolcheias somem com < 6 px; nomes em
+     todas as teclas brancas com linha ≥ 24 px; nome da nota gruda na borda se ela começa antes;
+     linha verde some fora da parte mostrada. `.pr-canvas` com touch-action none e na lista
+     SEGURADOS (sem vibração). Testado: 800×360, 640×360, 393×760 (pinça, régua, teclas,
+     rodinha, tecla acende/apaga e liga o som), sem erros no console.
+   PRÓXIMO: P3b (criar/mover/esticar/apagar, grade 1/4·1/8·1/16·Off, ouvir a nota ao editar).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
 **LFO DESENHADO (29/09/2026, plano aprovado: L1 motor → L2 editor → L3 acabamento).** Decidido:
