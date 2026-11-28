@@ -20,15 +20,17 @@ import { icone, botaoComIcone } from './icones.js';
 const COMPRIMENTO = 4; // tempos (1 compasso de 4/4)
 const DIVISOES = 4; // linhas da grade por tempo (semicolcheias)
 
-// Loop fixo da P2 (para ouvir se o ritmo está firme): baixo em semicolcheias + 3 acordes.
 // Cada nota: [início, duração, nota MIDI], em tempos (1 = uma semínima).
-const BAIXO = [48, 48, 60, 48, 48, 48, 60, 48, 53, 53, 65, 53, 55, 55, 67, 55];
-export const LOOP_FIXO = [
-  ...BAIXO.map((nota, i) => [i / DIVISOES, 0.2, nota]),
-  ...[60, 64, 67].map((nota) => [0, 1.75, nota]),
-  ...[60, 65, 69].map((nota) => [2, 0.9, nota]),
-  ...[59, 62, 67].map((nota) => [3, 0.9, nota]),
+// Grade (onde as notas "grudam"): tamanho do passo em tempos (0 = Off, solto)
+const GRADES = [
+  [1, '1/4'],
+  [0.5, '1/8'],
+  [0.25, '1/16'],
+  [0, 'Off'],
 ];
+const DURACAO_MIN_LIVRE = 1 / 16; // menor nota com a grade em Off (em tempos)
+const TOQUE_DUPLO = 350; // ms entre 2 toques na mesma nota = apagar
+const OUVIR_AO_CRIAR = 250; // ms que a nota soa quando é criada
 
 // A grade: as 128 notas MIDI (as mesmas que o motor aceita)
 const NOTA_MIN = 0;
@@ -40,6 +42,7 @@ const LINHA_MAX = 44;
 const LINHA_PADRAO = 18;
 const TEMPO_MAX = 480; // zoom para os lados: no máximo 480 px por tempo (a mínima: a música inteira cabe)
 const ARRASTO = 8; // px: o dedo mexeu mais que isso na grade = está rolando (menos = é um toque)
+const ARRASTO_NOTA = 5; // px: mexeu mais que isso numa nota = está arrastando (menos = é um toque)
 
 const NOMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const ehPreta = (nota) => [1, 3, 6, 8, 10].includes(nota % 12);
@@ -59,7 +62,11 @@ function criar(tag, classe, texto) {
 //   garantirSom(): religa o áudio se o sistema pausou
 //   notaOn(nota) / notaOff(nota): tocar uma nota (as teclas do piano à esquerda)
 export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom, notaOn, notaOff }) {
-  let notas = LOOP_FIXO;
+  let notas = []; // começa vazio (decisão do dono)
+  let grade = 0.25; // passo da grade em tempos (padrão 1/16; 0 = Off)
+  let ultimaDuracao = 1; // nota nova nasce com o tamanho da última nota mexida (começa: 1 tempo)
+  let notaAtiva = null; // a nota que o dedo está arrastando (desenhada com contorno)
+  let ultimoToque = null; // { nota, quando }: para o toque duplo que apaga
   let bpm = 120;
   let tocando = false;
   let relogio = null; // { posicao, tempo, bpm }: onde a música estava num instante do relógio
@@ -101,12 +108,33 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     },
   });
   seletorBpm.classList.add('pr-bpm');
-  barra.append(voltar, botaoTocar, botaoParar, seletorBpm);
+  // Grade: 1/4 · 1/8 · 1/16 · Off (botões de escolha, como os tipos de filtro)
+  const caixaGrade = criar('div', 'pr-grade');
+  const botoesGrade = criar('div', 'grupo-botoes');
+  for (const [passo, nome] of GRADES) {
+    const b = criar('button', 'botao', nome);
+    b.setAttribute('aria-label', passo ? `Grade ${nome}` : 'Grade Off');
+    b.addEventListener('click', () => {
+      grade = passo;
+      marcarGrade();
+      pedirDesenho();
+    });
+    b.dataset.passo = passo;
+    botoesGrade.appendChild(b);
+  }
+  function marcarGrade() {
+    for (const b of botoesGrade.children) b.classList.toggle('escolhido', Number(b.dataset.passo) === grade);
+  }
+  marcarGrade();
+  caixaGrade.append(criar('span', 'pr-rotulo', 'Grade'), botoesGrade);
+  barra.append(voltar, botaoTocar, botaoParar, seletorBpm, caixaGrade);
 
   const area = criar('div', 'pr-area');
   const canvas = criar('canvas', 'pr-canvas');
   const cabeca = criar('div', 'pr-cabeca'); // a linha verde (só ela se mexe: sem redesenhar a grade)
-  area.append(canvas, cabeca);
+  // Dica com a grade vazia (some quando houver notas)
+  const dica = criar('div', 'pr-dica', 'Toque na grade para criar uma nota');
+  area.append(canvas, cabeca, dica);
   tela.append(barra, area);
   document.body.appendChild(tela);
 
@@ -132,16 +160,28 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   // de onde estava ao voltar; a linha também, porque o relógio do som fica parado.)
   new ResizeObserver(() => tela.hidden || pedirDesenho()).observe(area);
 
+  // ---------- As notas no motor ----------
+  // Manda a lista inteira ao motor (ele confere e ordena). Tocando, a música segue sem pular:
+  // as notas novas entram na próxima vez que a linha passar por elas.
+  function enviarNotas() {
+    const synth = obterSynth();
+    synthComNotas = synth || null;
+    synth?.port.postMessage({ tipo: 'sequencia', notas, comprimento: COMPRIMENTO });
+  }
+  // Toda mudança nas notas passa por aqui
+  function notasMudaram() {
+    enviarNotas();
+    dica.hidden = notas.length > 0;
+    pedirDesenho();
+  }
+
   // ---------- Play / Stop ----------
   async function tocar() {
     if (!obterSynth()) await ligarSom();
     const synth = obterSynth();
     if (!synth || tela.hidden) return;
     garantirSom();
-    if (synthComNotas !== synth) {
-      synth.port.postMessage({ tipo: 'sequencia', notas, comprimento: COMPRIMENTO });
-      synthComNotas = synth;
-    }
+    if (synthComNotas !== synth) enviarNotas();
     synth.port.postMessage({ tipo: 'seqBpm', bpm });
     synth.port.postMessage({ tipo: 'seqTocar', tocar: true }); // (de novo = recomeça do início)
     relogio = null; // até o motor responder, a linha fica no começo
@@ -266,6 +306,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
   function tocarTecla(nota) {
     if (nota < NOTA_MIN || nota > NOTA_MAX) return;
+    soltarTecla(); // (só uma nota de cada vez: nunca deixa uma presa)
     if (obterSynth()) garantirSom();
     else ligarSom(); // (a nota começa assim que o som ligar)
     teclaTocando = nota;
@@ -315,6 +356,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     dedos.set(evento.pointerId, p);
     if (dedos.size === 2) {
       soltarTecla();
+      notaAtiva = null;
       comecarPinca();
       return;
     }
@@ -326,8 +368,18 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       gesto = { tipo: 'teclas' };
       tocarTecla(notaEm(p.y));
     } else {
-      // (P3b: tocar rápido no vazio cria nota; arrastar uma nota move/estica)
-      gesto = { tipo: 'grade', x: p.x, y: p.y, xAntes: vista.x, yAntes: vista.y, rolando: false };
+      const achada = notaNoPonto(p, m);
+      if (achada) {
+        // Pegou uma nota: arrastar move (ou estica, pela ponta direita); ela soa enquanto segura
+        const nota = achada.nota;
+        gesto = { tipo: 'nota', modo: achada.modo, nota, antes: [...nota], x: p.x, y: p.y, mexeu: false };
+        notaAtiva = nota;
+        ultimaDuracao = nota[1];
+        tocarTecla(nota[2]);
+      } else {
+        // Vazio: arrastar rola; tocar rápido (sem arrastar) cria uma nota (no fim do toque)
+        gesto = { tipo: 'grade', x: p.x, y: p.y, xAntes: vista.x, yAntes: vista.y, rolando: false };
+      }
     }
   });
   canvas.addEventListener('pointermove', (evento) => {
@@ -349,8 +401,11 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
         soltarTecla();
         tocarTecla(nota);
       }
+    } else if (gesto.tipo === 'nota') {
+      if (!gesto.mexeu && Math.hypot(p.x - gesto.x, p.y - gesto.y) > ARRASTO_NOTA) gesto.mexeu = true;
+      if (gesto.mexeu) arrastarNota(p);
     } else if (gesto.tipo === 'grade') {
-      // 1 dedo arrastando na grade rola para todos os lados (mexeu pouco = é um toque: P3b)
+      // 1 dedo arrastando na grade rola para todos os lados (mexeu pouco = é um toque: cria nota)
       const dx = p.x - gesto.x;
       const dy = p.y - gesto.y;
       if (!gesto.rolando && Math.hypot(dx, dy) > ARRASTO) gesto.rolando = true;
@@ -364,12 +419,101 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   });
   function fimDoToque(evento) {
     if (!dedos.delete(evento.pointerId)) return;
+    const valeu = evento.type === 'pointerup'; // (cancelado pelo sistema = não cria nem apaga)
     if (gesto?.tipo === 'teclas') soltarTecla();
+    if (gesto?.tipo === 'nota') {
+      soltarTecla();
+      notaAtiva = null;
+      if (valeu && !gesto.mexeu) tocouNaNota(gesto.nota);
+      else ultimoToque = null;
+      pedirDesenho();
+    }
+    if (gesto?.tipo === 'grade' && !gesto.rolando && valeu) {
+      ultimoToque = null;
+      criarNota(pontoDe(evento));
+    }
     // Depois da pinça, o dedo que sobrou não faz nada até sair da tela (não edita sem querer)
     if (dedos.size === 0) gesto = null;
   }
   canvas.addEventListener('pointerup', fimDoToque);
   canvas.addEventListener('pointercancel', fimDoToque);
+
+  // ---------- Editar as notas ----------
+  const tempoEm = (x, m) => vista.x + (x - m.x0) / vista.pxTempo;
+  // Gruda na grade (Off = solto, só arredonda bem fininho para não guardar números feios)
+  const grudar = (tempo, conta = Math.round) =>
+    grade ? conta(tempo / grade) * grade : Math.round(tempo * 96) / 96;
+
+  // Qual nota está debaixo do ponto, e se é a ponta direita (esticar) ou o corpo (mover).
+  // A ponta tem uma folga para fora da nota, para o dedo achar mesmo em notas curtas.
+  function notaNoPonto(p, m) {
+    const alvo = notaEm(p.y);
+    for (let i = notas.length - 1; i >= 0; i--) {
+      const nota = notas[i];
+      if (nota[2] !== alvo) continue;
+      const xIni = m.x0 + (nota[0] - vista.x) * vista.pxTempo;
+      const xFim = xIni + nota[1] * vista.pxTempo;
+      const largura = xFim - xIni;
+      const ponta = largura >= 42 ? 14 : largura / 3;
+      if (p.x >= xFim - ponta && p.x <= xFim + 10) return { nota, modo: 'esticar' };
+      if (p.x >= xIni && p.x < xFim) return { nota, modo: 'mover' };
+    }
+    return null;
+  }
+
+  // Tocar rápido no vazio: nota nova na casa da grade tocada, com o tamanho da última mexida
+  function criarNota(p) {
+    const m = medir();
+    const altura = notaEm(p.y);
+    if (p.x < m.x0 || altura < NOTA_MIN || altura > NOTA_MAX) return;
+    const inicio = Math.max(0, grudar(tempoEm(p.x, m), Math.floor));
+    if (inicio >= COMPRIMENTO) return;
+    const duracao = Math.min(ultimaDuracao, COMPRIMENTO - inicio);
+    notas.push([inicio, duracao, altura]);
+    notasMudaram();
+    // Ouve a nota nova por um instante
+    tocarTecla(altura);
+    setTimeout(() => {
+      if (teclaTocando === altura && !gesto) soltarTecla();
+    }, OUVIR_AO_CRIAR);
+  }
+
+  // Arrastar: o corpo muda o início (gruda na grade) e a altura; a ponta muda a duração
+  function arrastarNota(p) {
+    const { nota, antes } = gesto;
+    const anda = (p.x - gesto.x) / vista.pxTempo;
+    const [ini0, dur0, alt0] = antes;
+    let [inicio, duracao, altura] = antes;
+    if (gesto.modo === 'mover') {
+      inicio = Math.min(Math.max(0, grudar(ini0 + anda)), COMPRIMENTO - dur0);
+      altura = Math.min(NOTA_MAX, Math.max(NOTA_MIN, alt0 - Math.round((p.y - gesto.y) / vista.linha)));
+    } else {
+      const menor = Math.min(dur0, grade || DURACAO_MIN_LIVRE);
+      duracao = Math.min(Math.max(menor, grudar(ini0 + dur0 + anda) - ini0), COMPRIMENTO - ini0);
+    }
+    if (inicio === nota[0] && duracao === nota[1] && altura === nota[2]) return;
+    if (altura !== nota[2]) {
+      soltarTecla(); // mudou de altura: ouve a nota nova
+      tocarTecla(altura);
+    }
+    nota[0] = inicio;
+    nota[1] = duracao;
+    nota[2] = altura;
+    ultimaDuracao = duracao;
+    notasMudaram();
+  }
+
+  // Toque (sem arrastar) numa nota: o 2º toque seguido na mesma nota apaga
+  function tocouNaNota(nota) {
+    const agora = performance.now();
+    if (ultimoToque && ultimoToque.nota === nota && agora - ultimoToque.quando < TOQUE_DUPLO) {
+      notas = notas.filter((n) => n !== nota);
+      ultimoToque = null;
+      notasMudaram();
+      return;
+    }
+    ultimoToque = { nota, quando: agora };
+  }
 
   // PC: rodinha = rolar (Shift = para os lados); Ctrl + rodinha = zoom de lado (também a pinça
   // do touchpad); Ctrl + Shift (ou Alt) + rodinha = zoom em pé
@@ -498,15 +642,29 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     if (teclaTocando !== null) tocandoAgora.add(teclaTocando);
     ctx.font = `700 ${Math.min(11, linha - 3)}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
-    for (const [inicio, duracao, nota] of notas) {
+    for (const essa of notas) {
+      const [inicio, duracao, nota] = essa;
       if (nota > topo || nota < baixo || inicio > tempoFim || inicio + duracao < vista.x) continue;
       const x = xDe(inicio) + 1;
-      const w = duracao * pxTempo - 2;
+      const w = Math.max(2, duracao * pxTempo - 2);
       const y = yDa(nota) + 1;
       const h = linha - 2;
       caixa(ctx, x, y, w, h, 3);
       ctx.fillStyle = cores.nota;
       ctx.fill();
+      // A nota sendo arrastada ganha um contorno
+      if (essa === notaAtiva) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = cores.texto;
+        ctx.stroke();
+      }
+      // Pega da ponta direita (esticar): um tracinho
+      if (w > 18 && h >= 8) {
+        ctx.fillStyle = cores.textoNota;
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(x + w - 5, y + h * 0.25, 2, h * 0.5);
+        ctx.globalAlpha = 1;
+      }
       // Nome da nota (se a nota começa antes da parte mostrada, o nome fica grudado na borda)
       const xTexto = Math.max(x, x0) + 4;
       if (x + w - xTexto > 26 && h >= 11) {

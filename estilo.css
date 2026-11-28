@@ -4421,6 +4421,59 @@ html[data-tema='claro'] {
 .piano-roll .pr-bpm .seletor-botao {
   height: 20px;
 }
+/* Grade: rótulo + 1/4 · 1/8 · 1/16 · Off */
+.pr-grade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+.pr-rotulo {
+  font-size: 11px;
+  color: var(--texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pr-grade .grupo-botoes {
+  gap: 4px;
+}
+.piano-roll .pr-grade .grupo-botoes .botao {
+  min-width: 44px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+/* Dica no meio da grade vazia (não pega o toque) */
+.pr-dica {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 80%;
+  padding: 8px 14px;
+  background: var(--barra);
+  color: var(--texto-suave);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+  --c: 6px; /* cantos cortados em 45° (o visual do app) */
+  clip-path: polygon(
+    var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+  );
+}
+html[data-tema='basico'] .pr-dica {
+  clip-path: none;
+  border-radius: 9px;
+}
+.pr-dica[hidden] {
+  display: none;
+}
+/* Em pé: a barra vira 2 linhas (a Grade desce) */
+@media (orientation: portrait) and (max-width: 640px) {
+  .pr-barra {
+    flex-wrap: wrap;
+  }
+}
 
 .pr-area {
   position: relative;

@@ -62,6 +62,7 @@ const TEXTOS = new Map(
     'Voltar ao synth (a música para)': 'Back to the synth (stops the music)',
     Tocar: 'Play',
     Parar: 'Stop',
+    'Toque na grade para criar uma nota': 'Tap the grid to create a note',
     'Sem nome': 'Untitled',
     'Preset anterior': 'Previous preset',
     'Próximo preset': 'Next preset',
@@ -264,7 +265,7 @@ const MODELOS = [
   // LFO desenhado
   [/^(\d+) \/ (\d+) pontos$/, (m) => `${m[1]} / ${m[2]} points`],
   [/^Máximo de (\d+) pontos\.$/, (m) => `Maximum of ${m[1]} points.`],
-  [/^Grade (Off|\d+)$/, (m) => `Grid ${m[1]}`],
+  [/^Grade (Off|[\d/]+)$/, (m) => `Grid ${m[1]}`],
   [/^(LFO \d) · Desenho$/, (m) => `${m[1]} · Draw`],
   [/^Arraste a ficha (.+) até um controle \(ou toque nela e depois no controle\)\.$/, (m) => `Drag the ${m[1]} chip onto a control (or tap it, then tap the control).`],
   [/^Toque nos controles para ligar o (.+)\. Toque na ficha de novo para terminar\.$/, (m) => `Tap controls to connect ${m[1]}. Tap the chip again to finish.`],

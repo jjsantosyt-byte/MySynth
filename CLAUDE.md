@@ -283,7 +283,21 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      linha verde some fora da parte mostrada. `.pr-canvas` com touch-action none e na lista
      SEGURADOS (sem vibração). Testado: 800×360, 640×360, 393×760 (pinça, régua, teclas,
      rodinha, tecla acende/apaga e liga o som), sem erros no console.
-   PRÓXIMO: P3b (criar/mover/esticar/apagar, grade 1/4·1/8·1/16·Off, ouvir a nota ao editar).
+   - P3b (28/11/2026, FEITA, em teste): começa VAZIO (LOOP_FIXO apagado) com a dica `.pr-dica`
+     "Toque na grade para criar uma nota" (some com notas). Toque rápido no vazio = nota nova na
+     casa da grade (início para baixo), com `ultimaDuracao` (começa 1 tempo; muda ao pegar/esticar
+     uma nota), cortada no fim da música; soa 250 ms. Arrastar o corpo (> 5 px, `ARRASTO_NOTA`) =
+     move (início gruda na grade, altura por linha; soa enquanto segura e troca ao mudar de
+     altura); arrastar a ponta direita (14 px, ou 1/3 em notas estreitas, + 10 px de folga para
+     fora; tracinho desenhado) = estica (mín. = 1 passo da grade ou a duração atual). Toque duplo
+     (< 350 ms) na mesma nota = apaga. Nota arrastada = contorno. Grade na barra
+     (`.pr-grade`: rótulo + `.grupo-botoes` 1/4·1/8·1/16·Off, padrão 1/16; Off = solto, arredonda
+     a 1/96). Toda mudança → `notasMudaram()` → manda a lista inteira ao motor (recado
+     'sequencia'; tocando, segue sem pular; uma nota apagada que está soando termina no fim antigo).
+     `tocarTecla` solta a anterior antes (nunca deixa nota presa). Em pé ≤ 640: a barra quebra em 2
+     linhas. Testado: criar/mover/esticar/apagar com os recados certos ao motor; 800×360, 640×360,
+     393×760; sem erros. (Notas sobrepostas na mesma altura ainda são permitidas.)
+   PRÓXIMO: P3c (compassos 1–16, desfazer, guardar no aparelho; 3 pontinhos em 640).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
 **LFO DESENHADO (29/09/2026, plano aprovado: L1 motor → L2 editor → L3 acabamento).** Decidido:
