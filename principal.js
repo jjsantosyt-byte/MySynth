@@ -1816,7 +1816,7 @@ sincronizadores.push(telaModulacao.atualizarFichas); // preset novo: formas dos 
 
 // ---------- Abas ----------
 
-const abas = document.querySelectorAll('.aba');
+const abas = document.querySelectorAll('.aba[data-aba]'); // (o botão do piano roll tem cara de aba, mas não é)
 const paineis = document.querySelectorAll('.conteudo-aba');
 
 // Mostra só o conteúdo da aba escolhida. O som não muda ao trocar de aba.
@@ -1888,7 +1888,7 @@ const pianoRoll = criarPianoRoll({
   ligarSom,
   garantirSom: garantirSomRodando,
 });
-botaoComIcone(document.getElementById('botao-piano-roll'), 'pianoRoll').addEventListener('click', () => pianoRoll.abrir());
+document.getElementById('botao-piano-roll').addEventListener('click', () => pianoRoll.abrir());
 
 function soltarTudo() {
   sustentadas.clear();

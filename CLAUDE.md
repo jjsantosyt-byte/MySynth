@@ -245,7 +245,11 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      3,55%, 300 BPM 4,03%. App: "motor C++ carregado (versão 9)".
    - P2b (27/11/2026, FEITA, em teste): `interface/piano-roll.js` (`criarPianoRoll({ obterSynth,
      obterContexto, ligarSom, garantirSom })` → { abrir, fechar, receber }). Botão
-     `#botao-piano-roll` (ícone `pianoRoll`) depois do Hold na barra de cima. Tela `.piano-roll`
+     `#botao-piano-roll` (28/11/2026, pedido do dono: saiu da barra de cima) = "Piano roll" na
+     FILEIRA DAS ABAS, depois da Global, com cara de aba (`.aba.aba-piano-roll`, ícone de 3 traços
+     + nome numa linha só) mas SEM `data-aba` (não é aba: só abre a tela; o principal.js pega só
+     `.aba[data-aba]`). Em pé ≤ 640: padding 4 px. Medido: sem sobrepor e texto inteiro em
+     640×360, 800×360, 852×340, 393×760 e 1280×800. Tela `.piano-roll`
      (fixa, z-index 180; medidor 190) com `.pr-barra` [‹ Synth][Play][Stop][BPM: seletor 20–300,
      4 px por passo] e `.pr-area` (canvas: teclas 46 px / 40 px ≤ 700, régua 20 px, grade em
      semicolcheias, notas chanfradas — redondas no Básico; faixa de notas = do loop ± 1). Linha
@@ -255,8 +259,8 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      fecha e PARA. App no fundo: o principal.js já pausa o áudio (música e linha pausam juntas e
      continuam ao voltar). `LOOP_FIXO` (1 compasso: baixo em semicolcheias C3/F3/G3 + 3 acordes)
      até a P3. Cores novas `--pr-linha-clara/-escura`, `--pr-guia-fina/--pr-guia/--pr-guia-forte`
-     (com valores do tema Claro). Barra de cima ≤ 700 px apertada para caber o botão: espaços 5 px,
-     visor 96 px, volume 54 px, setas 27 px. Ícones novos: `pianoRoll`, `tocar`, `parar`.
+     (com valores do tema Claro). (O aperto da barra de cima em 640 px foi desfeito quando o botão
+     saiu de lá.) Ícones novos: `tocar`, `parar`.
      Testado: linha a 120 BPM anda 94 px / 250 ms (conta: 94,25); Play/BPM/‹ Synth mandam os
      recados certos; barra sem sobrepor em 640×360, 800×360, 852×340 e 393×760; piano roll em
      800×360, 640×360, em pé, inglês + Claro. FALTA: ouvir no celular (o painel do navegador do

@@ -108,10 +108,7 @@
         <div class="grupo-acoes">
           <button id="botao-desfazer" class="botao botao-icone" aria-label="Desfazer" title="Desfazer" disabled></button>
           <button id="botao-refazer" class="botao botao-icone" aria-label="Refazer" title="Refazer" disabled></button>
-          <button id="botao-hold" class="chave" aria-pressed="false" title="Segura as notas depois de soltar as teclas">Hold</button>
-          <!-- Piano roll (tela cheia, interface/piano-roll.js; ícone posto pelo principal.js) -->
-          <button id="botao-piano-roll" class="botao botao-icone" aria-label="Abrir o piano roll" title="Abrir o piano roll"></button>
-        </div>
+          <button id="botao-hold" class="chave" aria-pressed="false" title="Segura as notas depois de soltar as teclas">Hold</button>        </div>
         <div class="grupo-oitava">
           <!-- No celular em pé, a palavra "Oitava" some e fica só – / + -->
           <button id="oitava-menos" class="botao" aria-label="Oitava abaixo"><span class="texto-longo">Oitava </span>–</button>
@@ -174,6 +171,11 @@
           </button>
           <button class="aba" role="tab" aria-selected="false" data-aba="global">
             <svg class="aba-icone" viewBox="0 0 24 14" aria-hidden="true"><circle cx="12" cy="7" r="3.5" /><path d="M12 0.5V2.5M12 11.5V13.5M5.5 7H7.5M16.5 7H18.5M7.4 2.4L8.8 3.8M15.2 10.2L16.6 11.6M7.4 11.6L8.8 10.2M15.2 3.8L16.6 2.4" /></svg><span>Global</span>
+          </button>
+          <!-- Piano roll: com a cara de uma aba, mas não é uma (sem data-aba): abre a tela cheia
+               do piano roll (interface/piano-roll.js) -->
+          <button id="botao-piano-roll" class="aba aba-piano-roll" title="Abrir o piano roll">
+            <svg class="aba-icone" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 2H11M8 7H20M5 12H12" /></svg><span>Piano roll</span>
           </button>
         </nav>
 

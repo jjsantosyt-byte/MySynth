@@ -13,8 +13,7 @@ const DESENHOS = {
   salvar: 'M2.5 2.5H11L13.5 5V13.5H2.5ZM5 2.5V6H10V2.5M4.5 13.5V9H11.5V13.5',
   lapis:'M2.5 13.5L3.2 10.3L10.5 3L13 5.5L5.7 12.8ZM9 4.5L11.5 7',
   espelhar: 'M8 1.5V14.5M6 4L2 8L6 12ZM10 4L14 8L10 12Z',
-  // Piano roll: notas na grade (botão da barra de cima), tocar (triângulo) e parar (quadrado)
-  pianoRoll: 'M2 3.5H8.5V6H2ZM6 7.5H14V10H6ZM3.5 11.5H9V14H3.5Z',
+  // Piano roll: tocar (triângulo) e parar (quadrado)
   tocar: 'M5 3L13 8L5 13Z',
   parar: 'M4 4H12V12H4Z',
   // Desenhos genéricos (não são as logos das marcas): nota musical e tela com "play"

@@ -4171,21 +4171,20 @@ html[data-tema='basico'] .lfo-editar {
   }
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
-  /* Menor: menos espaço entre os grupos, visor e barra de volume mais estreitos
-     (27/11/2026: um pouco mais, para caber o botão do piano roll) */
+  /* Menor: menos espaço entre os grupos, visor e barra de volume mais estreitos */
   .barra-topo {
-    gap: 5px;
+    gap: 6px;
   }
   .presets-nome {
-    min-width: 96px;
-    max-width: 96px;
+    min-width: 104px;
+    max-width: 104px;
     padding: 0 6px;
   }
   .presets-seta {
-    min-width: 27px;
+    min-width: 28px;
   }
   .grupo-volume {
-    min-width: 54px;
+    min-width: 64px;
   }
   #botao-hold {
     padding: 0 8px;
@@ -4455,4 +4454,14 @@ html[data-tema='claro'] {
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
   border-top: 8px solid var(--verde);
+}
+/* Botão do piano roll na fileira das abas (com cara de aba, sem ser uma): nome numa linha só */
+.aba-piano-roll span {
+  white-space: nowrap;
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .aba-piano-roll {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
 }
