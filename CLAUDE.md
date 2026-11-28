@@ -368,6 +368,9 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      retângulo seleciona 3, Duplicar cola depois do bloco, mover o grupo (+3 semitons, +½ tempo),
      Apagar, Ctrl+A/C/V/Z, loop 4–8 → motor recebe as 6 notas puxadas para o 0 e comprimento 4,
      loop guardado volta ao recarregar; sem erros no console. FALTA: ouvir no celular.
+   - Régua (28/11/2026, pedido do dono): só o número de cada compasso (sem "1.2", "1.3").
+   - Fundo da grade muda de tom a cada 4 compassos, como nas DAWs (28/11/2026, pedido do dono):
+     compassos 5–8, 13–16... com a camada `--pr-bloco` por cima (valor próprio no tema Claro).
    PRÓXIMO: o dono decide.
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 

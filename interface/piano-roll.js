@@ -965,6 +965,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       guia: ler('--pr-guia'),
       guiaForte: ler('--pr-guia-forte'),
       fina: ler('--pr-guia-fina'),
+      bloco: ler('--pr-bloco'),
       cantos: document.documentElement.dataset.tema === 'basico' ? 'redondo' : 'chanfro',
     };
   }
@@ -1029,6 +1030,13 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       ctx.fillRect(x0, y, larguraGrade, linha);
       ctx.fillStyle = nota % 12 === 0 ? cores.guiaForte : cores.fina;
       ctx.fillRect(x0, y + linha - 1, larguraGrade, 1);
+    }
+    // A cada 4 compassos o fundo muda um pouco de tom (como nas DAWs): compassos 5–8, 13–16...
+    // ficam com uma camada clara por cima (--pr-bloco), para achar o lugar na música
+    const BLOCO = 4 * TEMPOS_POR_COMPASSO;
+    ctx.fillStyle = cores.bloco;
+    for (let t = Math.floor(vista.x / BLOCO) * BLOCO; t < tempoFim; t += BLOCO) {
+      if ((t / BLOCO) % 2 === 1) ctx.fillRect(xDe(t), regua, BLOCO * pxTempo, alturaGrade);
     }
     // Linhas em pé: semicolcheia fraca (some quando fica muito junta), tempo média, compasso forte
     const celula = pxTempo / DIVISOES;

@@ -4352,8 +4352,10 @@ html[data-tema='basico'] .lfo-editar {
   --pr-guia-fina: #191d29; /* semicolcheia */
   --pr-guia: #2a3045; /* tempo */
   --pr-guia-forte: #46506e; /* compasso e oitava */
+  --pr-bloco: rgba(140, 170, 255, 0.09); /* fundo dos compassos 5–8, 13–16... (muda a cada 4) */
 }
 html[data-tema='claro'] {
+  --pr-bloco: rgba(40, 80, 160, 0.1);
   --pr-linha-clara: #ffffff;
   --pr-linha-escura: #eef1f5;
   --pr-guia-fina: #e3e7ee;
