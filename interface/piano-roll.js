@@ -222,19 +222,26 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   botaoSelecionar.title = 'Selecionar várias notas';
   const botaoLoop = botaoComIcone(criar('button', 'botao botao-icone pr-loop'), 'loop', 'Loop');
   botaoLoop.title = 'Loop manual (arraste na régua)';
-  // Subir a seleção 1 semitom / 1 oitava (pedido do dono). Deitado ficam na barra de cima (a
-  // coluna não tem altura para mais botões); em pé, na linha de ferramentas embaixo. Por isso
-  // há 2 pares iguais e o CSS mostra um deles. Só aparecem no modo Selecionar.
+  // Subir/descer a seleção 1 semitom / 1 oitava (pedido do dono). Deitado ficam na barra de cima
+  // (a coluna não tem altura para mais botões; no modo Selecionar a Grade vai para o ⋯ para dar
+  // lugar); em pé, na linha de ferramentas embaixo. Por isso há 2 grupos iguais e o CSS mostra um.
+  // Só aparecem no modo Selecionar.
   const botoesSubir = [];
+  const TRANSPOR = [
+    ['cima', 'St', 'Semitom acima', 1],
+    ['baixo', 'St', 'Semitom abaixo', -1],
+    ['cima', 'Oct', 'Oitava acima', 12],
+    ['baixo', 'Oct', 'Oitava abaixo', -12],
+  ];
   const parSubir = (classe) => {
     const grupo = criar('div', `pr-subir ${classe}`);
     grupo.hidden = true;
-    for (const [nome, rotulo, semitons] of [['St', 'Semitom acima', 1], ['Oct', 'Oitava acima', 12]]) {
+    for (const [seta, nome, rotulo, semitons] of TRANSPOR) {
       const b = criar('button', 'botao pr-transpor');
-      b.innerHTML = `${icone('cima')}<span>${nome}</span>`;
+      b.innerHTML = `${icone(seta)}<span>${nome}</span>`;
       b.setAttribute('aria-label', rotulo);
       b.title = rotulo;
-      b.addEventListener('click', () => subirSelecionadas(semitons));
+      b.addEventListener('click', () => transporSelecionadas(semitons));
       botoesSubir.push(b);
       grupo.appendChild(b);
     }
@@ -310,6 +317,14 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
         evento.preventDefault();
         evento.stopImmediatePropagation();
         apagarSelecionadas();
+        return;
+      }
+      // Setas ↑ ↓ = semitom; com Shift ou Ctrl = oitava (com notas selecionadas)
+      if ((evento.key === 'ArrowUp' || evento.key === 'ArrowDown') && selecionadas.size) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        const passo = evento.shiftKey || evento.ctrlKey || evento.metaKey ? 12 : 1;
+        transporSelecionadas(evento.key === 'ArrowUp' ? passo : -passo);
         return;
       }
       if (!(evento.ctrlKey || evento.metaKey)) return;
@@ -399,6 +414,8 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     botaoSelecionar.setAttribute('aria-pressed', ligar);
     ferramentas.hidden = !ligar;
     subirNaBarra.hidden = subirNaLinha.hidden = !ligar;
+    tela.classList.toggle('selecionando', ligar); // (o CSS manda a Grade para o ⋯)
+    if (!ligar) abrirOpcoes(false);
     if (gesto?.tipo === 'retangulo') gesto = null;
     atualizarFerramentas();
     pedirDesenho();
@@ -467,15 +484,20 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     copiar();
     colar();
   }
-  // Sobe as selecionadas (1 = semitom, 12 = oitava). Se a mais aguda passaria de G9, sobe só até
-  // onde todas cabem. Toques seguidos (< 800 ms) = 1 passo no Desfazer. Ouve-se a mais aguda.
+  // Sobe/desce as selecionadas (±1 = semitom, ±12 = oitava). Se alguma sairia da grade (abaixo
+  // de C-1 ou acima de G9), anda só até onde todas cabem. Toques seguidos (< 800 ms) = 1 passo no
+  // Desfazer. Ouve-se a mais aguda.
   let ultimaSubida = 0;
-  function subirSelecionadas(semitons) {
+  function transporSelecionadas(semitons) {
     if (!selecionadas.size) return;
+    let menor = NOTA_MAX;
     let maior = NOTA_MIN;
-    for (const n of selecionadas) maior = Math.max(maior, n[2]);
-    const anda = Math.min(semitons, NOTA_MAX - maior);
-    if (anda <= 0) return;
+    for (const n of selecionadas) {
+      menor = Math.min(menor, n[2]);
+      maior = Math.max(maior, n[2]);
+    }
+    const anda = Math.min(Math.max(semitons, NOTA_MIN - menor), NOTA_MAX - maior);
+    if (!anda) return;
     const agora = performance.now();
     if (agora - ultimaSubida > 800) lembrar();
     ultimaSubida = agora;

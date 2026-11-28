@@ -4529,6 +4529,58 @@ html[data-tema='basico'] .pr-dica {
     border-radius: 12px;
   }
 }
+/* No modo Selecionar a Grade vai para o ⋯ em QUALQUER largura (lugar para ▲▼ St/Oct na barra);
+   mesma caixinha de cima */
+.piano-roll.selecionando .pr-barra .pr-mais {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.piano-roll.selecionando .pr-opcoes {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 6px;
+  z-index: 5;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--cartao);
+  border: 1px solid var(--cartao-borda);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --c: 10px;
+  clip-path: polygon(
+    var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+  );
+}
+.piano-roll.selecionando .pr-opcoes.aberta {
+  display: flex;
+}
+.piano-roll.selecionando .pr-opcoes .pr-grade {
+  margin-left: 0;
+}
+html[data-tema='basico'] .piano-roll.selecionando .pr-opcoes {
+  clip-path: none;
+  border-radius: 12px;
+}
+/* Deitado estreito (até 700 px) no modo Selecionar: ‹ Synth vira só a seta e os 4 botões ficam
+   mais juntos, para tudo caber na barra */
+@media (orientation: landscape) and (max-width: 700px) {
+  .piano-roll.selecionando .pr-barra .pr-voltar {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .piano-roll.selecionando .pr-voltar span {
+    display: none;
+  }
+  .piano-roll.selecionando .pr-subir-barra {
+    gap: 4px;
+  }
+}
 
 /* Embaixo da barra: a grade + a coluna de ferramentas da seleção (P4, opção C das maquetes) */
 .pr-corpo {
@@ -4605,6 +4657,9 @@ html[data-tema='claro'] .piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
   .pr-ferramentas,
   .pr-subir {
     gap: 4px;
+  }
+  .pr-ferramentas {
+    flex-wrap: wrap; /* (com os 4 botões de St/Oct, quebra em 2 linhas) */
   }
 }
 .piano-roll .pr-barra .pr-transpor,

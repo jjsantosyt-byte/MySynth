@@ -383,6 +383,12 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      seleciona, nada é criado); numa nota ela entra na seleção e arrastar a leva. Mexeu antes,
      soltou ou 2º dedo = nada. Toque rápido continua criando nota; arrastar rápido continua rolando.
      (O dono achou que o ▲▼ tinha quebrado "segurar para selecionar", mas isso nunca existia.)
+   - DESCER também (28/11/2026, pedido do dono): os grupos agora têm 4 botões ▲St ▼St ▲Oct ▼Oct
+     (`TRANSPOR`, `transporSelecionadas(±1/±12)`; para nas pontas 0–127; ícone `baixo`); setas do
+     PC ↑/↓ = semitom, Shift/Ctrl + ↑/↓ = oitava. No modo Selecionar a tela ganha `.selecionando`
+     e a Grade vai para o ⋯ em QUALQUER largura (lugar para os 4 na barra); deitado ≤ 700 px o
+     ‹ Synth vira só a seta. Em pé a linha de ferramentas quebra em 2 linhas (flex-wrap).
+     Medido: barra sem passar em 640×360, 800×360, 852×340 e 393×760.
    PRÓXIMO: o dono decide.
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
