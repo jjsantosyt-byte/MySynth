@@ -334,6 +334,9 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      na barra. O processador avisa a posição ('seq') também ao receber 'sequencia' (o loop muda de
      tamanho tocando → a linha verde recalcula). ESTICAR pela ponta NÃO toca o preview (pedido do
      dono); mover continua tocando.
+   - VERSÃO SALVA (28/11/2026, pedido do dono): etiqueta Git `versao-piano-roll-p3` + branch
+     `backup-piano-roll-p3` (commit 38bf74e: piano roll P3 completo + loop automático, motor 10).
+     Voltar a ela: `git checkout versao-piano-roll-p3` (só olhar) ou criar branch a partir dela.
    PRÓXIMO: P4 (acabamento: seleção de várias notas, copiar/colar, botão Loop — precisa do motor).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
