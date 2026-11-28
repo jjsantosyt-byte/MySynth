@@ -1141,14 +1141,13 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       ctx.globalAlpha = 1;
     }
     ctx.textBaseline = 'alphabetic';
-    for (let t = Math.floor(vista.x); t < tempoFim; t++) {
-      const compasso = Math.floor(t / 4) + 1;
-      const doCompasso = t % 4 === 0;
-      if (!doCompasso && pxTempo < 28) continue; // (tempos muito juntos: só o número do compasso)
-      ctx.fillStyle = doCompasso ? cores.texto : cores.suave;
-      ctx.font = doCompasso ? '700 11px system-ui, sans-serif' : '9px system-ui, sans-serif';
+    // Só o número de cada compasso (pedido do dono: sem os "1.2", "1.3" dos tempos)
+    ctx.fillStyle = cores.texto;
+    ctx.font = '700 11px system-ui, sans-serif';
+    const primeiro = Math.floor(vista.x / TEMPOS_POR_COMPASSO) * TEMPOS_POR_COMPASSO;
+    for (let t = primeiro; t < tempoFim; t += TEMPOS_POR_COMPASSO) {
       const afasta = loop.manual && t === loopIni ? 15 : 4; // (não fica embaixo da alça)
-      ctx.fillText(doCompasso ? `${compasso}` : `${compasso}.${(t % 4) + 1}`, xDe(t) + afasta, regua - (loop.manual ? 9 : 7));
+      ctx.fillText(`${t / TEMPOS_POR_COMPASSO + 1}`, xDe(t) + afasta, regua - (loop.manual ? 9 : 7));
     }
     if (loop.manual) {
       ctx.fillStyle = cores.nota;
