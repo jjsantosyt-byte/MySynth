@@ -238,7 +238,22 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   const botaoColar = ferramenta('colar', 'Colar');
   const botaoDuplicar = ferramenta('duplicar', 'Duplicar');
   const botaoApagar = ferramenta('lixeira', 'Apagar as selecionadas', 'pr-apagar');
-  ferramentas.append(contador, botaoTudo, botaoCopiar, botaoColar, botaoDuplicar, botaoApagar);
+  // Transpor as selecionadas: seta + "St" (semitom) ou "Oct" (oitava)
+  const transpor = (direcao, nome, rotulo, semitons) => {
+    const b = criar('button', 'botao pr-transpor');
+    b.innerHTML = `${icone(direcao)}<span>${nome}</span>`;
+    b.setAttribute('aria-label', rotulo);
+    b.title = rotulo;
+    b.addEventListener('click', () => transporSelecionadas(semitons));
+    return b;
+  };
+  const botoesTranspor = [
+    transpor('cima', 'St', 'Semitom acima', 1),
+    transpor('cima', 'Oct', 'Oitava acima', 12),
+    transpor('baixo', 'St', 'Semitom abaixo', -1),
+    transpor('baixo', 'Oct', 'Oitava abaixo', -12),
+  ];
+  ferramentas.append(contador, botaoTudo, botaoCopiar, botaoColar, botaoDuplicar, botaoApagar, ...botoesTranspor);
 
   const corpo = criar('div', 'pr-corpo');
   const area = criar('div', 'pr-area');
@@ -289,6 +304,14 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
         evento.preventDefault();
         evento.stopImmediatePropagation();
         apagarSelecionadas();
+        return;
+      }
+      // Setas ↑ ↓ = semitom; com Shift ou Ctrl = oitava (com notas selecionadas)
+      if ((evento.key === 'ArrowUp' || evento.key === 'ArrowDown') && selecionadas.size) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        const passo = evento.shiftKey || evento.ctrlKey || evento.metaKey ? 12 : 1;
+        transporSelecionadas(evento.key === 'ArrowUp' ? passo : -passo);
         return;
       }
       if (!(evento.ctrlKey || evento.metaKey)) return;
@@ -386,6 +409,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     for (const n of selecionadas) if (!notas.includes(n)) selecionadas.delete(n);
     contador.textContent = selecionadas.size;
     botaoCopiar.disabled = botaoDuplicar.disabled = botaoApagar.disabled = selecionadas.size === 0;
+    for (const b of botoesTranspor) b.disabled = selecionadas.size === 0;
     botaoColar.disabled = !copiado;
     botaoTudo.disabled = notas.length === 0;
   }
@@ -443,6 +467,31 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     if (!selecionadas.size) return;
     copiar();
     colar();
+  }
+  // Sobe/desce as selecionadas (semitons; 12 = oitava). Se alguma sairia da grade (abaixo de C-1
+  // ou acima de G9), anda só até onde todas cabem. Vários toques seguidos (< 800 ms) = 1 passo
+  // no Desfazer. Ouve-se a nota mais aguda por um instante.
+  let ultimaTransposicao = 0;
+  function transporSelecionadas(semitons) {
+    if (!selecionadas.size) return;
+    let menor = NOTA_MAX;
+    let maior = NOTA_MIN;
+    for (const n of selecionadas) {
+      menor = Math.min(menor, n[2]);
+      maior = Math.max(maior, n[2]);
+    }
+    const anda = Math.min(Math.max(semitons, NOTA_MIN - menor), NOTA_MAX - maior);
+    if (!anda) return;
+    const agora = performance.now();
+    if (agora - ultimaTransposicao > 800) lembrar();
+    ultimaTransposicao = agora;
+    for (const n of selecionadas) n[2] += anda;
+    notasMudaram();
+    const nota = maior + anda;
+    tocarTecla(nota);
+    setTimeout(() => {
+      if (teclaTocando === nota && !gesto) soltarTecla();
+    }, OUVIR_AO_CRIAR);
   }
   botaoTudo.addEventListener('click', selecionarTudo);
   botaoCopiar.addEventListener('click', copiar);

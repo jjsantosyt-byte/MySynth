@@ -23,6 +23,8 @@ const DESENHOS = {
   colar: 'M5.5 3H3V14H13V3H10.5M5.5 2H10.5V4.5H5.5ZM5.5 8H10.5M5.5 11H9',
   duplicar: 'M1.5 4.5H7V11.5H1.5ZM9 4.5H10.5M12.5 4.5H14.5V6M14.5 8V10M14.5 11.5H12.5M10.5 11.5H9M11.75 6.5V9.5M10.25 8H13.25',
   loop: 'M3 8V6.5A2 2 0 0 1 5 4.5H12.5M10.5 2.5L12.5 4.5L10.5 6.5M13 8V9.5A2 2 0 0 1 11 11.5H3.5M5.5 9.5L3.5 11.5L5.5 13.5',
+  cima: 'M3.5 10L8 5.5L12.5 10',
+  baixo: 'M3.5 6L8 10.5L12.5 6',
   // "Mais opções": 3 pontinhos (traços de comprimento quase zero com ponta redonda)
   mais: 'M3.5 8H3.6M8 8H8.1M12.5 8H12.6',
   // Desenhos genéricos (não são as logos das marcas): nota musical e tela com "play"

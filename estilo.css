@@ -4543,13 +4543,17 @@ html[data-tema='basico'] .pr-dica {
   min-height: 0;
   overflow: hidden;
 }
+/* 2 colunas: [contador | Tudo] [Copiar | Colar] [Duplicar | Apagar] [▲St | ▲Oct] [▼St | ▼Oct] */
 .pr-ferramentas {
-  flex: 0 0 52px;
-  display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 44px 44px;
+  grid-auto-rows: 40px;
+  align-content: start;
+  justify-items: center;
   align-items: center;
   gap: 6px;
-  padding: 6px 4px;
+  padding: 6px;
   background: var(--barra);
   overflow-y: auto;
 }
@@ -4577,11 +4581,26 @@ html[data-tema='basico'] .pr-dica {
 html[data-tema='claro'] .piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
   color: #c62828;
 }
+/* Subir/descer: setinha em cima do nome (St / Oct) */
+.piano-roll .pr-ferramentas .pr-transpor {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.piano-roll .pr-ferramentas .pr-transpor .icone {
+  width: 16px;
+  height: 16px;
+}
 /* Quantas notas estão selecionadas (visor LCD pequeno) */
 .pr-contador {
   flex: none;
-  min-width: 40px;
-  height: 24px;
+  width: 44px;
+  height: 28px;
   padding: 0 4px;
   display: flex;
   align-items: center;
@@ -4620,10 +4639,8 @@ html[data-tema='claro'] .piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
     flex-direction: column;
   }
   .pr-ferramentas {
-    flex: 0 0 auto;
-    flex-direction: row;
+    grid-template-columns: repeat(5, 44px);
     justify-content: center;
-    padding: 6px;
     overflow: visible;
   }
 }
