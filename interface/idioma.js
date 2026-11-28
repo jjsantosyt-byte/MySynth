@@ -72,8 +72,6 @@ const TEXTOS = new Map(
     Colar: 'Paste',
     Duplicar: 'Duplicate',
     'Apagar as selecionadas': 'Delete selected',
-    'Semitom acima': 'Semitone up',
-    'Semitom abaixo': 'Semitone down',
     'Notas selecionadas': 'Selected notes',
     'Loop manual (arraste na régua)': 'Manual loop (drag on the ruler)',
     'Sem nome': 'Untitled',

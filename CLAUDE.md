@@ -371,12 +371,6 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
    - Régua (28/11/2026, pedido do dono): só o número de cada compasso (sem "1.2", "1.3").
    - Fundo da grade muda de tom a cada 4 compassos, como nas DAWs (28/11/2026, pedido do dono):
      compassos 5–8, 13–16... com a camada `--pr-bloco` por cima (valor próprio no tema Claro).
-   - Transpor a seleção (28/11/2026, pedido do dono): 4 botões `.pr-transpor` na coluna (▲St, ▲Oct,
-     ▼St, ▼Oct; ícones novos `cima`/`baixo`), `transporSelecionadas(semitons)`: se alguma nota
-     sairia de 0–127, anda só até onde todas cabem; toques seguidos < 800 ms = 1 passo no Desfazer;
-     soa a mais aguda por 250 ms. PC: ↑/↓ = semitom, Shift/Ctrl + ↑/↓ = oitava. A coluna virou GRADE
-     de 2 colunas (106 px: [contador|Tudo] [Copiar|Colar] [Duplicar|Apagar] [▲St|▲Oct] [▼St|▼Oct]);
-     em pé, 5 colunas × 2 linhas. Cabe em 852×340 sem rolar.
    PRÓXIMO: o dono decide.
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
