@@ -92,8 +92,8 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   const voltar = criar('button', 'botao pr-voltar');
   voltar.innerHTML = `${icone('esquerda')}<span>Synth</span>`;
   voltar.title = 'Voltar ao synth (a música para)';
+  // Um botão só (pedido do dono): parado = ▶ (toca do começo); tocando = ■ verde (para)
   const botaoTocar = botaoComIcone(criar('button', 'botao botao-icone pr-tocar'), 'tocar', 'Tocar');
-  const botaoParar = botaoComIcone(criar('button', 'botao botao-icone pr-parar'), 'parar', 'Parar');
   const seletorBpm = criarSeletor({
     rotulo: 'BPM',
     min: 20,
@@ -127,7 +127,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
   marcarGrade();
   caixaGrade.append(criar('span', 'pr-rotulo', 'Grade'), botoesGrade);
-  barra.append(voltar, botaoTocar, botaoParar, seletorBpm, caixaGrade);
+  barra.append(voltar, botaoTocar, seletorBpm, caixaGrade);
 
   const area = criar('div', 'pr-area');
   const canvas = criar('canvas', 'pr-canvas');
@@ -199,9 +199,9 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     moverCabeca(0);
     acenderTeclas(-1);
   }
-  botaoTocar.addEventListener('click', tocar);
-  botaoParar.addEventListener('click', parar);
+  botaoTocar.addEventListener('click', () => (tocando ? parar() : tocar()));
   function mostrarBotoes() {
+    botaoComIcone(botaoTocar, tocando ? 'parar' : 'tocar', tocando ? 'Parar' : 'Tocar');
     botaoTocar.classList.toggle('tocando', tocando);
     botaoTocar.setAttribute('aria-pressed', tocando);
   }

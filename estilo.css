@@ -4407,8 +4407,7 @@ html[data-tema='claro'] {
   align-items: center;
   gap: 6px;
 }
-.pr-tocar .icone path,
-.pr-parar .icone path {
+.pr-tocar .icone path {
   fill: currentColor;
 }
 .piano-roll .pr-barra .pr-tocar.tocando {

@@ -297,6 +297,8 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      `tocarTecla` solta a anterior antes (nunca deixa nota presa). Em pé ≤ 640: a barra quebra em 2
      linhas. Testado: criar/mover/esticar/apagar com os recados certos ao motor; 800×360, 640×360,
      393×760; sem erros. (Notas sobrepostas na mesma altura ainda são permitidas.)
+   - Play/Stop num BOTÃO SÓ (28/11/2026, pedido do dono): `.pr-tocar` parado = ▶ (toca do
+     começo), tocando = ■ em fundo verde (para); o botão Parar separado saiu.
    PRÓXIMO: P3c (compassos 1–16, desfazer, guardar no aparelho; 3 pontinhos em 640).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
