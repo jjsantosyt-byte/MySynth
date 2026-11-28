@@ -389,6 +389,14 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      e a Grade vai para o ⋯ em QUALQUER largura (lugar para os 4 na barra); deitado ≤ 700 px o
      ‹ Synth vira só a seta. Em pé a linha de ferramentas quebra em 2 linhas (flex-wrap).
      Medido: barra sem passar em 640×360, 800×360, 852×340 e 393×760.
+   IDEIAS DO DONO PARA O PIANO ROLL / DAW (28/11/2026, sem data; anotadas a pedido dele):
+     - VÁRIOS SYNTHS AO MESMO TEMPO: várias faixas, cada uma com o seu som (preset) e o seu piano
+       roll/loop, tocando juntas (hoje: 1 synth e 1 música). Vai exigir mudança grande no motor
+       (hoje o motor C++ é UM synth: precisaria de várias instâncias ou "canais").
+     - EXPORTAR PARA MIDI (.mid): baixar as notas do piano roll como arquivo MIDI para abrir no FL
+       Studio e em outras DAWs (BPM junto). Não mexe no motor; só a tela monta o arquivo.
+     Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar
+     tocando (7c), tocar 1 vez sem loop, avisar notas sobrepostas.
    PRÓXIMO: o dono decide.
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
