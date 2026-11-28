@@ -16,6 +16,13 @@ const DESENHOS = {
   // Piano roll: tocar (triângulo) e parar (quadrado)
   tocar: 'M5 3L13 8L5 13Z',
   parar: 'M4 4H12V12H4Z',
+  // Piano roll P4: selecionar (quadrado tracejado + setinha), tudo, copiar, colar, duplicar, loop
+  selecionar: 'M2.5 2.5H4.5M6.5 2.5H8.5M10.5 2.5H12.5V4.5M2.5 4.5V6.5M2.5 8.5V10.5M2.5 12.5H4.5M8 7L13.5 9.5L11 10.3L9.8 13Z',
+  tudo: 'M2 2H4M6 2H10M12 2H14V4M14 6V10M14 12V14H12M10 14H6M4 14H2V12M2 10V6M2 4V2M5 5.5H9.5V7.5H5ZM7 9H11.5V11H7Z',
+  copiar: 'M6 6H13.5V13.5H6ZM10 6V2.5H2.5V10H6',
+  colar: 'M5.5 3H3V14H13V3H10.5M5.5 2H10.5V4.5H5.5ZM5.5 8H10.5M5.5 11H9',
+  duplicar: 'M1.5 4.5H7V11.5H1.5ZM9 4.5H10.5M12.5 4.5H14.5V6M14.5 8V10M14.5 11.5H12.5M10.5 11.5H9M11.75 6.5V9.5M10.25 8H13.25',
+  loop: 'M3 8V6.5A2 2 0 0 1 5 4.5H12.5M10.5 2.5L12.5 4.5L10.5 6.5M13 8V9.5A2 2 0 0 1 11 11.5H3.5M5.5 9.5L3.5 11.5L5.5 13.5',
   // "Mais opções": 3 pontinhos (traços de comprimento quase zero com ponta redonda)
   mais: 'M3.5 8H3.6M8 8H8.1M12.5 8H12.6',
   // Desenhos genéricos (não são as logos das marcas): nota musical e tela com "play"

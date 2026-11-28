@@ -337,7 +337,38 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
    - VERSÃO SALVA (28/11/2026, pedido do dono): etiqueta Git `versao-piano-roll-p3` + branch
      `backup-piano-roll-p3` (commit 38bf74e: piano roll P3 completo + loop automático, motor 10).
      Voltar a ela: `git checkout versao-piano-roll-p3` (só olhar) ou criar branch a partir dela.
-   PRÓXIMO: P4 (acabamento: seleção de várias notas, copiar/colar, botão Loop — precisa do motor).
+   P4 (28/11/2026, FEITA, em teste; maquete `_antigo/maquetes/piano-roll-p4.html`, dono escolheu
+     a opção C + Loop como proposto; o MOTOR NÃO MUDOU):
+     - SELECIONAR: botão `.pr-selecionar` (ícone `selecionar`) liga o modo (`modoSelecao`,
+       `selecionadas` = Set das próprias listas de `notas`). No modo: arrastar no vazio = retângulo
+       (`arrastarRetangulo`, troca a seleção pelas notas que ele encosta); tocar no vazio = tira a
+       seleção; pegar uma nota a põe na seleção, tocar de novo numa já selecionada tira; arrastar
+       move/estica TODAS juntas (`arrastarNota` com `gesto.grupo`; o grupo não sai da grade, cada
+       nota estica no mínimo 1 passo ou o tamanho que tinha); sem toque duplo para apagar e sem
+       criar nota. Selecionadas: mais claras (branco 55%) + contorno. Esc / botão de novo / fechar =
+       sai do modo e limpa. Desfazer limpa a seleção.
+     - Coluna `.pr-ferramentas` (52 px à direita; em pé vira linha embaixo; `.pr-corpo` = área +
+       coluna): contador LCD + Tudo, Copiar, Colar, Duplicar, Apagar (ícones novos `tudo`, `copiar`,
+       `colar`, `duplicar`, `loop`); apagados quando não valem. Copiar guarda o "bloco" (`blocoDe`:
+       de um tempo inteiro a outro) e Colar põe a cópia logo depois do fim do bloco (`colarEm`; colar
+       de novo emenda); as coladas ficam selecionadas. Duplicar = Copiar + Colar. PC: Ctrl+A/C/V/D,
+       Delete/Backspace. O copiado fica só na memória.
+     - LOOP MANUAL: botão `.pr-loop` (azul = manual). `loop` { manual, ini, fim } (guardado no
+       localStorage junto da música; fim null = nunca escolhido → 1ª vez = o automático de agora).
+       `regiao()` = faixa manual ou 0..comprimento(). Régua 20 → 28 px no manual (`regua`,
+       `REGUA_NORMAL`/`REGUA_LOOP`); faixa azul com 2 alças (triângulos); dedo a ≤ 22 px de uma alça
+       (`ALCA_LOOP`) arrasta a ponta, no meio move a faixa (`arrastarLoop`; gruda nos tempos, com
+       Grade Off nos compassos; mín. 1 passo). Fora da faixa: escurecido POR CIMA das notas (não
+       tocam). Ao motor (`enviarNotas`) vão só as notas que COMEÇAM dentro da faixa, puxadas para o
+       0, com comprimento = fim − ini; a linha verde = ini + posição do motor; parada, fica no ini.
+       Ligar/desligar e arrastar o loop entram no Desfazer (fotos { notas, loop }).
+     - Barra: ⋯ (Grade) agora até 700 px de largura (640 deitado também usa o ⋯); em pé ≤ 600
+       botões de ícone com 40 px, gap 4 e ‹ Synth só com a seta.
+     Testado: 800×360, 640×360, 852×340, 393×760 (barra sem passar da tela), inglês + Claro;
+     retângulo seleciona 3, Duplicar cola depois do bloco, mover o grupo (+3 semitons, +½ tempo),
+     Apagar, Ctrl+A/C/V/Z, loop 4–8 → motor recebe as 6 notas puxadas para o 0 e comprimento 4,
+     loop guardado volta ao recarregar; sem erros no console. FALTA: ouvir no celular.
+   PRÓXIMO: o dono decide.
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
 **LFO DESENHADO (29/09/2026, plano aprovado: L1 motor → L2 editor → L3 acabamento).** Decidido:

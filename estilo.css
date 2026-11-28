@@ -4482,12 +4482,20 @@ html[data-tema='basico'] .pr-dica {
 .piano-roll .pr-mais .icone {
   stroke-width: 3.2;
 }
-@media (max-width: 600px) {
+/* P4: Selecionar e Loop ficam à direita da barra; ligados = azul (como uma aba escolhida) */
+.piano-roll .pr-barra .pr-selecionar {
+  margin-left: auto;
+}
+.piano-roll .pr-barra .pr-selecionar.escolhido,
+.piano-roll .pr-barra .pr-loop.escolhido {
+  background: var(--destaque);
+  color: var(--texto-sobre-destaque);
+}
+@media (max-width: 700px) {
   .piano-roll .pr-barra .pr-mais {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-left: auto;
   }
   .pr-opcoes {
     display: none;
@@ -4520,11 +4528,102 @@ html[data-tema='basico'] .pr-dica {
   }
 }
 
+/* Embaixo da barra: a grade + a coluna de ferramentas da seleção (P4, opção C das maquetes) */
+.pr-corpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
 .pr-area {
   position: relative;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+.pr-ferramentas {
+  flex: 0 0 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  background: var(--barra);
+  overflow-y: auto;
+}
+.pr-ferramentas[hidden] {
+  display: none;
+}
+.piano-roll .pr-ferramentas .botao {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+.piano-roll .pr-ferramentas .icone {
+  width: 18px;
+  height: 18px;
+}
+.piano-roll .pr-ferramentas .botao:disabled {
+  opacity: 0.35;
+}
+.piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
+  color: #ff6b5b;
+}
+html[data-tema='claro'] .piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
+  color: #c62828;
+}
+/* Quantas notas estão selecionadas (visor LCD pequeno) */
+.pr-contador {
+  flex: none;
+  min-width: 40px;
+  height: 24px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lcd-fundo);
+  color: var(--lcd-texto);
+  font: 700 12px ui-monospace, Consolas, monospace;
+}
+/* Celular em pé: a barra fica um pouco mais justa para Selecionar, Loop e ⋯ caberem */
+@media (orientation: portrait) and (max-width: 600px) {
+  .pr-barra {
+    gap: 4px;
+  }
+  .piano-roll .pr-barra .botao-icone {
+    width: 40px;
+    min-width: 40px;
+  }
+  .pr-bpm {
+    margin-left: 0;
+  }
+  /* ‹ Synth vira só a setinha (o nome continua no title) */
+  .piano-roll .pr-barra .pr-voltar {
+    flex: none;
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .pr-voltar span {
+    display: none;
+  }
+}
+/* Em pé: a coluna vira uma linha embaixo da grade */
+@media (orientation: portrait) {
+  .pr-corpo {
+    flex-direction: column;
+  }
+  .pr-ferramentas {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: center;
+    padding: 6px;
+    overflow: visible;
+  }
 }
 .pr-canvas {
   position: absolute;

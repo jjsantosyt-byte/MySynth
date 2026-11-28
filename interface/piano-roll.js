@@ -15,7 +15,12 @@
 //  P3c: Desfazer próprio (botão e Ctrl+Z) e a música guardada no aparelho.
 //  Como nas DAWs (pedido do dono): a grade tem 64 compassos para rolar e o LOOP É AUTOMÁTICO:
 //  vai até o fim do compasso da última nota (mín. 1 compasso). A parte depois do loop fica
-//  mais escura.)
+//  mais escura.
+//  P4 (opção C das maquetes): botão Selecionar = modo de seleção (arrastar no vazio desenha um
+//  retângulo; tocar numa nota põe/tira da seleção; arrastar uma selecionada move/estica todas)
+//  com a coluna de ferramentas à direita (Tudo, Copiar, Colar, Duplicar, Apagar). Botão Loop =
+//  loop manual: uma faixa na régua com 2 alças diz onde o loop começa e termina. O motor não
+//  mudou: a tela manda só as notas que começam dentro da faixa, já puxadas para começar do 0.)
 
 import { criarSeletor } from './seletor.js';
 import { icone, botaoComIcone } from './icones.js';
@@ -45,7 +50,9 @@ const OUVIR_AO_CRIAR = 250; // ms que a nota soa quando é criada
 const NOTA_MIN = 0;
 const NOTA_MAX = 127;
 const TOTAL_NOTAS = NOTA_MAX - NOTA_MIN + 1;
-const REGUA = 20; // altura da régua (px)
+const REGUA_NORMAL = 20; // altura da régua (px)
+const REGUA_LOOP = 28; // com o Loop manual a régua cresce (as alças do loop ficam fáceis de pegar)
+const ALCA_LOOP = 22; // px: distância (para cada lado) em que o dedo pega uma alça do loop
 const LINHA_MIN = 10; // altura de cada linha de nota (px): zoom em pé
 const LINHA_MAX = 44;
 const LINHA_PADRAO = 18;
@@ -87,7 +94,13 @@ function lerGuardado() {
       .slice(0, MAX_NOTAS)
       .map((n) => [n[0], Math.min(n[1], AREA_TEMPOS - n[0]), n[2]]);
     const grade = GRADES.some(([passo]) => passo === d.grade) ? d.grade : 0.25;
-    return { notas, bpm: inteiro(d.bpm, 20, 300, 120), grade };
+    // Loop manual: { manual, ini, fim } em tempos (fim null = ainda não foi escolhido)
+    let loop = { manual: false, ini: 0, fim: null };
+    const l = d.loop;
+    if (l && Number.isFinite(l.ini) && Number.isFinite(l.fim) && l.ini >= 0 && l.fim <= AREA_TEMPOS && l.fim - l.ini >= 1) {
+      loop = { manual: l.manual === true, ini: l.ini, fim: l.fim };
+    }
+    return { notas, bpm: inteiro(d.bpm, 20, 300, 120), grade, loop };
   } catch {
     return null; // (sem permissão / JSON quebrado)
   }
@@ -104,6 +117,18 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     const compassos = Math.max(1, Math.ceil(fim / TEMPOS_POR_COMPASSO - 1e-9));
     return compassos * TEMPOS_POR_COMPASSO;
   }
+  // Loop manual (botão Loop): a faixa escolhida na régua. Desligado = o automático acima.
+  let loop = guardado?.loop ?? { manual: false, ini: 0, fim: null };
+  let regua = loop.manual ? REGUA_LOOP : REGUA_NORMAL;
+  // A parte que toca: { ini, fim } em tempos
+  function regiao() {
+    return loop.manual ? { ini: loop.ini, fim: loop.fim } : { ini: 0, fim: comprimento() };
+  }
+  // Seleção (P4): as notas selecionadas (as próprias listas [início, duração, nota] de "notas")
+  let modoSelecao = false;
+  const selecionadas = new Set();
+  let copiado = null; // { notas: [[início relativo, duração, nota]], largura } (Copiar)
+  let colarEm = 0; // onde o próximo Colar começa (em tempos)
   let grade = guardado?.grade ?? 0.25; // passo da grade em tempos (padrão 1/16; 0 = Off)
   let ultimaDuracao = 1; // nota nova nasce com o tamanho da última nota mexida (começa: 1 tempo)
   let notaAtiva = null; // a nota que o dedo está arrastando (desenhada com contorno)
@@ -191,8 +216,31 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       abrirOpcoes(false);
     }
   });
-  barra.append(voltar, botaoTocar, seletorBpm, botaoDesfazer, opcoes, botaoMais);
+  // P4: Selecionar (liga/desliga o modo de seleção) e Loop (automático / manual)
+  const botaoSelecionar = botaoComIcone(criar('button', 'botao botao-icone pr-selecionar'), 'selecionar', 'Selecionar');
+  botaoSelecionar.title = 'Selecionar várias notas';
+  const botaoLoop = botaoComIcone(criar('button', 'botao botao-icone pr-loop'), 'loop', 'Loop');
+  botaoLoop.title = 'Loop manual (arraste na régua)';
+  barra.append(voltar, botaoTocar, seletorBpm, botaoDesfazer, opcoes, botaoSelecionar, botaoLoop, botaoMais);
 
+  // Coluna de ferramentas da seleção (à direita; em pé, uma linha embaixo). Só no modo Selecionar.
+  const ferramentas = criar('div', 'pr-ferramentas');
+  ferramentas.hidden = true;
+  const contador = criar('span', 'pr-contador', '0');
+  contador.title = 'Notas selecionadas';
+  const ferramenta = (nome, rotulo, classe = '') => {
+    const b = botaoComIcone(criar('button', `botao botao-icone ${classe}`), nome, rotulo);
+    b.title = rotulo;
+    return b;
+  };
+  const botaoTudo = ferramenta('tudo', 'Selecionar tudo');
+  const botaoCopiar = ferramenta('copiar', 'Copiar');
+  const botaoColar = ferramenta('colar', 'Colar');
+  const botaoDuplicar = ferramenta('duplicar', 'Duplicar');
+  const botaoApagar = ferramenta('lixeira', 'Apagar as selecionadas', 'pr-apagar');
+  ferramentas.append(contador, botaoTudo, botaoCopiar, botaoColar, botaoDuplicar, botaoApagar);
+
+  const corpo = criar('div', 'pr-corpo');
   const area = criar('div', 'pr-area');
   const canvas = criar('canvas', 'pr-canvas');
   const cabeca = criar('div', 'pr-cabeca'); // a linha verde (só ela se mexe: sem redesenhar a grade)
@@ -200,7 +248,8 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   const dica = criar('div', 'pr-dica', 'Toque na grade para criar uma nota');
   dica.hidden = notas.length > 0;
   area.append(canvas, cabeca, dica);
-  tela.append(barra, area);
+  corpo.append(area, ferramentas);
+  tela.append(barra, corpo);
   document.body.appendChild(tela);
 
   // ---------- Abrir / fechar ----------
@@ -216,24 +265,42 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     dedos.clear();
     gesto = null;
     abrirOpcoes(false);
+    ligarSelecao(false);
     tela.hidden = true;
   }
   voltar.addEventListener('click', fechar);
   botaoDesfazer.addEventListener('click', desfazer);
-  // Teclado do PC com o piano roll aberto: Esc fecha; Ctrl/Cmd+Z desfaz AQUI. Escuta antes de
-  // todo o resto (fase de captura na janela), para o Desfazer geral do synth não receber.
-  // Refazer (Ctrl+Shift+Z / Ctrl+Y) não existe aqui: é engolido, para não mexer no som escondido.
+  // Teclado do PC com o piano roll aberto: Esc sai da seleção / fecha; Ctrl/Cmd+Z desfaz AQUI;
+  // Ctrl+A seleciona tudo, Ctrl+C copia, Ctrl+V cola, Ctrl+D duplica, Delete apaga as
+  // selecionadas. Escuta antes de todo o resto (fase de captura na janela), para o synth não
+  // receber. Refazer (Ctrl+Shift+Z / Ctrl+Y) não existe aqui: é engolido, para não mexer no som
+  // escondido.
   window.addEventListener(
     'keydown',
     (evento) => {
       if (tela.hidden) return;
       if (evento.key === 'Escape') {
         if (opcoes.classList.contains('aberta')) abrirOpcoes(false);
+        else if (modoSelecao) ligarSelecao(false);
         else fechar();
         return;
       }
+      if ((evento.key === 'Delete' || evento.key === 'Backspace') && selecionadas.size) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        apagarSelecionadas();
+        return;
+      }
+      if (!(evento.ctrlKey || evento.metaKey)) return;
       const tecla = evento.key.toLowerCase();
-      if (!(evento.ctrlKey || evento.metaKey) || (tecla !== 'z' && tecla !== 'y')) return;
+      const acoes = { a: selecionarTudo, c: copiar, v: colar, d: duplicar };
+      if (acoes[tecla] && !evento.shiftKey && !evento.altKey) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        if (!evento.repeat || tecla === 'v' || tecla === 'd') acoes[tecla]();
+        return;
+      }
+      if (tecla !== 'z' && tecla !== 'y') return;
       evento.preventDefault();
       evento.stopImmediatePropagation();
       if (tecla === 'z' && !evento.shiftKey && !evento.repeat) desfazer();
@@ -247,16 +314,24 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   // ---------- As notas no motor ----------
   // Manda a lista inteira ao motor (ele confere e ordena). Tocando, a música segue sem pular:
   // as notas novas entram na próxima vez que a linha passar por elas.
+  // Loop manual: vão só as notas que COMEÇAM dentro da faixa, puxadas para a faixa começar no 0
+  // (o motor continua tocando um loop "do 0 até o fim"; a que passa do fim ele corta).
   function enviarNotas() {
     const synth = obterSynth();
     synthComNotas = synth || null;
-    synth?.port.postMessage({ tipo: 'sequencia', notas, comprimento: comprimento() });
+    if (!synth) return;
+    const { ini, fim } = regiao();
+    const lista = loop.manual
+      ? notas.filter((n) => n[0] >= ini - 1e-9 && n[0] < fim).map((n) => [Math.max(0, n[0] - ini), n[1], n[2]])
+      : notas;
+    synth.port.postMessage({ tipo: 'sequencia', notas: lista, comprimento: fim - ini });
   }
-  // Toda mudança nas notas passa por aqui
+  // Toda mudança nas notas (ou no loop) passa por aqui
   function notasMudaram() {
     enviarNotas();
     guardar();
     dica.hidden = notas.length > 0;
+    atualizarFerramentas();
     pedirDesenho();
   }
 
@@ -266,7 +341,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     clearTimeout(esperaGuardar);
     esperaGuardar = setTimeout(() => {
       try {
-        localStorage.setItem(CHAVE_GUARDADO, JSON.stringify({ versao: 1, notas, bpm, grade }));
+        localStorage.setItem(CHAVE_GUARDADO, JSON.stringify({ versao: 1, notas, bpm, grade, loop }));
       } catch {
         // (janela anônima / aparelho cheio: vale só até fechar o app)
       }
@@ -274,9 +349,9 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
 
   // ---------- Desfazer ----------
-  // Tira uma "foto" de como estava, ANTES de mudar (criar, apagar, arrastar)
+  // Tira uma "foto" de como estava, ANTES de mudar (criar, apagar, arrastar, colar, loop)
   function lembrar() {
-    historico.push({ notas: notas.map((n) => [...n]) });
+    historico.push({ notas: notas.map((n) => [...n]), loop: { ...loop } });
     if (historico.length > MAX_DESFAZER) historico.shift();
     botaoDesfazer.disabled = false;
   }
@@ -287,10 +362,110 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     soltarTecla();
     notaAtiva = null;
     ultimoToque = null;
-    if (gesto?.tipo === 'nota') gesto = null; // (desfez no meio de um arrasto: o arrasto termina)
+    // (desfez no meio de um arrasto: o arrasto termina)
+    if (gesto && gesto.tipo !== 'pinca' && gesto.tipo !== 'teclas') gesto = null;
     notas = foto.notas;
+    selecionadas.clear(); // (as notas da foto são outras listas: a seleção recomeça)
+    trocarLoop(foto.loop);
     notasMudaram();
   }
+
+  // ---------- Seleção (P4) ----------
+  function ligarSelecao(ligar) {
+    modoSelecao = ligar;
+    if (!ligar) selecionadas.clear();
+    botaoSelecionar.classList.toggle('escolhido', ligar);
+    botaoSelecionar.setAttribute('aria-pressed', ligar);
+    ferramentas.hidden = !ligar;
+    if (gesto?.tipo === 'retangulo') gesto = null;
+    atualizarFerramentas();
+    pedirDesenho();
+  }
+  // Contador e botões que não valem agora ficam apagados
+  function atualizarFerramentas() {
+    for (const n of selecionadas) if (!notas.includes(n)) selecionadas.delete(n);
+    contador.textContent = selecionadas.size;
+    botaoCopiar.disabled = botaoDuplicar.disabled = botaoApagar.disabled = selecionadas.size === 0;
+    botaoColar.disabled = !copiado;
+    botaoTudo.disabled = notas.length === 0;
+  }
+  botaoSelecionar.addEventListener('click', () => ligarSelecao(!modoSelecao));
+  function selecionarTudo() {
+    if (!modoSelecao) ligarSelecao(true);
+    for (const n of notas) selecionadas.add(n);
+    atualizarFerramentas();
+    pedirDesenho();
+  }
+  function apagarSelecionadas() {
+    if (!selecionadas.size) return;
+    lembrar();
+    notas = notas.filter((n) => !selecionadas.has(n));
+    selecionadas.clear();
+    notasMudaram();
+  }
+  // O "bloco" da seleção vai de um tempo inteiro a outro (ex.: notas de 0,5 a 3,75 = 0 a 4).
+  // Colar/Duplicar põem a cópia logo depois do fim do bloco.
+  function blocoDe(lista) {
+    let ini = Infinity;
+    let fim = 0;
+    for (const n of lista) {
+      ini = Math.min(ini, n[0]);
+      fim = Math.max(fim, n[0] + n[1]);
+    }
+    ini = Math.floor(ini + 1e-9);
+    return { ini, fim: Math.max(ini + 1, Math.ceil(fim - 1e-9)) };
+  }
+  function copiar() {
+    if (!selecionadas.size) return;
+    const lista = [...selecionadas];
+    const { ini, fim } = blocoDe(lista);
+    copiado = { notas: lista.map((n) => [n[0] - ini, n[1], n[2]]), largura: fim - ini };
+    colarEm = fim;
+    atualizarFerramentas();
+  }
+  // Cola em "colarEm" (e o próximo Colar emenda logo depois). As coladas ficam selecionadas.
+  function colar() {
+    if (!copiado || colarEm >= AREA_TEMPOS) return;
+    const novas = copiado.notas
+      .filter((n) => colarEm + n[0] < AREA_TEMPOS)
+      .slice(0, MAX_NOTAS - notas.length)
+      .map((n) => [colarEm + n[0], Math.min(n[1], AREA_TEMPOS - colarEm - n[0]), n[2]]);
+    if (!novas.length) return;
+    lembrar();
+    notas.push(...novas);
+    if (!modoSelecao) ligarSelecao(true);
+    selecionadas.clear();
+    for (const n of novas) selecionadas.add(n);
+    colarEm += copiado.largura;
+    notasMudaram();
+  }
+  function duplicar() {
+    if (!selecionadas.size) return;
+    copiar();
+    colar();
+  }
+  botaoTudo.addEventListener('click', selecionarTudo);
+  botaoCopiar.addEventListener('click', copiar);
+  botaoColar.addEventListener('click', colar);
+  botaoDuplicar.addEventListener('click', duplicar);
+  botaoApagar.addEventListener('click', apagarSelecionadas);
+
+  // ---------- Loop manual (P4) ----------
+  function trocarLoop(novo) {
+    loop = { ...novo };
+    regua = loop.manual ? REGUA_LOOP : REGUA_NORMAL;
+    botaoLoop.classList.toggle('escolhido', loop.manual);
+    botaoLoop.setAttribute('aria-pressed', loop.manual);
+  }
+  trocarLoop(loop);
+  atualizarFerramentas();
+  botaoLoop.addEventListener('click', () => {
+    lembrar();
+    // 1ª vez: a faixa começa igual ao loop automático de agora
+    if (!loop.manual && loop.fim === null) trocarLoop({ manual: true, ini: 0, fim: comprimento() });
+    else trocarLoop({ ...loop, manual: !loop.manual });
+    notasMudaram();
+  });
 
   // ---------- Play / Stop ----------
   async function tocar() {
@@ -313,7 +488,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     cancelAnimationFrame(quadro);
     quadro = 0;
     mostrarBotoes();
-    moverCabeca(0);
+    moverCabeca(regiao().ini);
     acenderTeclas(-1);
   }
   botaoTocar.addEventListener('click', () => (tocando ? parar() : tocar()));
@@ -333,11 +508,12 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   // (o tempo do "buffer" de áudio), então a linha desconta esse atraso.
   function posicaoAgora() {
     const contexto = obterContexto();
-    if (!relogio || !contexto) return 0;
+    if (!relogio || !contexto) return regiao().ini;
     const atraso = (contexto.baseLatency || 0) + (contexto.outputLatency || 0);
     const passou = Math.max(0, contexto.currentTime - atraso - relogio.tempo);
     const posicao = relogio.posicao + (passou * relogio.bpm) / 60;
-    return posicao % comprimento();
+    const { ini, fim } = regiao(); // (o motor conta do começo do loop)
+    return ini + (posicao % (fim - ini));
   }
   function andar() {
     quadro = 0;
@@ -359,8 +535,9 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
   // As teclas das notas que estão tocando ficam acesas (redesenha só quando mudam)
   function acenderTeclas(posicao) {
+    const { ini, fim } = regiao(); // (só as que tocam de verdade: começam dentro do loop)
     const agora = notas
-      .filter(([inicio, duracao]) => posicao >= inicio && posicao < inicio + duracao)
+      .filter(([inicio, duracao]) => inicio >= ini - 1e-9 && inicio < fim && posicao >= inicio && posicao < Math.min(inicio + duracao, fim))
       .map((n) => n[2])
       .sort((a, b) => a - b)
       .join(',');
@@ -381,7 +558,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       teclas,
       x0: teclas,
       larguraGrade: largura - teclas,
-      alturaGrade: altura - REGUA,
+      alturaGrade: altura - regua,
     };
   }
   // Mantém o zoom dentro dos limites e a vista dentro da grade (sem passar das pontas)
@@ -389,7 +566,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     // Menos zoom possível: 16 compassos na tela. Na 1ª vez (pxTempo 0): o loop inteiro na tela.
     const tempoMin = m.larguraGrade / (ZOOM_MAX_COMPASSOS * TEMPOS_POR_COMPASSO);
     const tempoMax = Math.max(tempoMin, TEMPO_MAX);
-    const inicial = m.larguraGrade / comprimento();
+    const inicial = m.larguraGrade / regiao().fim;
     vista.pxTempo = Math.min(Math.max(vista.pxTempo || inicial, tempoMin), tempoMax);
     vista.x = Math.min(Math.max(vista.x, 0), Math.max(0, AREA_TEMPOS - m.larguraGrade / vista.pxTempo));
     vista.linha = Math.min(Math.max(vista.linha, LINHA_MIN), LINHA_MAX);
@@ -404,15 +581,15 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   // Zoom (fx de lado, fy em pé) mantendo parado o ponto (px, py) que está debaixo do dedo/mouse
   function zoomEm(m, fx, fy, px, py) {
     const tempo = vista.x + (px - m.x0) / vista.pxTempo;
-    const linhas = (py - REGUA + vista.y) / vista.linha;
+    const linhas = (py - regua + vista.y) / vista.linha;
     vista.pxTempo *= fx;
     vista.linha *= fy;
     limitarVista(m);
     vista.x = tempo - (px - m.x0) / vista.pxTempo;
-    vista.y = linhas * vista.linha - (py - REGUA);
+    vista.y = linhas * vista.linha - (py - regua);
     limitarVista(m);
   }
-  const notaEm = (y) => Math.floor(NOTA_MAX + 1 - (y - REGUA + vista.y) / vista.linha);
+  const notaEm = (y) => Math.floor(NOTA_MAX + 1 - (y - regua + vista.y) / vista.linha);
 
   // ---------- Toques: rolar, zoom e as teclas do piano ----------
   const dedos = new Map(); // pointerId → { x, y } (px dentro da área)
@@ -489,8 +666,12 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     }
     if (dedos.size > 2) return;
     const m = medir();
-    if (p.y < REGUA) {
-      gesto = { tipo: 'regua', x: p.x, xAntes: vista.x };
+    if (p.y < regua) {
+      // Loop manual: perto de uma alça = arrasta a alça; dentro da faixa = move o loop inteiro.
+      // Fora disso (ou no loop automático), a régua rola para os lados.
+      const alca = loop.manual && p.x >= m.x0 ? alcaNoPonto(p.x, m) : null;
+      if (alca) gesto = { tipo: 'loop', alca, x: p.x, antes: { ...loop } };
+      else gesto = { tipo: 'regua', x: p.x, xAntes: vista.x };
     } else if (p.x < m.teclas) {
       gesto = { tipo: 'teclas' };
       tocarTecla(notaEm(p.y));
@@ -498,19 +679,74 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       const achada = notaNoPonto(p, m);
       if (achada) {
         // Pegou uma nota: arrastar move (ou estica, pela ponta direita). Movendo, ela soa
-        // enquanto segura; esticando, fica muda (pedido do dono).
+        // enquanto segura; esticando, fica muda (pedido do dono). No modo Selecionar, pegar uma
+        // nota a põe na seleção, e arrastar leva todas as selecionadas juntas.
         const nota = achada.nota;
-        gesto = { tipo: 'nota', modo: achada.modo, nota, antes: [...nota], x: p.x, y: p.y, mexeu: false };
+        const jaEstava = selecionadas.has(nota);
+        if (modoSelecao && !jaEstava) {
+          selecionadas.add(nota);
+          atualizarFerramentas();
+        }
+        const grupo = (modoSelecao ? [...selecionadas] : [nota]).map((n) => ({ nota: n, antes: [...n] }));
+        gesto = { tipo: 'nota', modo: achada.modo, nota, grupo, jaEstava, antes: [...nota], x: p.x, y: p.y, mexeu: false };
         notaAtiva = nota;
         ultimaDuracao = nota[1];
         if (achada.modo === 'mover') tocarTecla(nota[2]);
         else pedirDesenho(); // (contorno da nota pega)
+      } else if (modoSelecao) {
+        // Modo Selecionar, no vazio: arrastar desenha o retângulo; tocar tira a seleção
+        gesto = { tipo: 'retangulo', x: p.x, y: p.y, desenhando: false, caixa: null };
       } else {
         // Vazio: arrastar rola; tocar rápido (sem arrastar) cria uma nota (no fim do toque)
         gesto = { tipo: 'grade', x: p.x, y: p.y, xAntes: vista.x, yAntes: vista.y, rolando: false };
       }
     }
   });
+  // Qual alça do loop manual está debaixo do dedo (x na régua): 'ini', 'fim', 'faixa' ou null
+  function alcaNoPonto(x, m) {
+    const xIni = m.x0 + (loop.ini - vista.x) * vista.pxTempo;
+    const xFim = m.x0 + (loop.fim - vista.x) * vista.pxTempo;
+    const dIni = Math.abs(x - xIni);
+    const dFim = Math.abs(x - xFim);
+    if (Math.min(dIni, dFim) <= ALCA_LOOP) return dFim <= dIni ? 'fim' : 'ini';
+    if (x > xIni && x < xFim) return 'faixa';
+    return null;
+  }
+  // Arrastar a alça (ou a faixa): gruda nos tempos (com a Grade em Off, nos compassos)
+  function arrastarLoop(p) {
+    const { alca, antes } = gesto;
+    const passo = grade ? 1 : TEMPOS_POR_COMPASSO;
+    const anda = Math.round((p.x - gesto.x) / vista.pxTempo / passo) * passo;
+    const largura = antes.fim - antes.ini;
+    let { ini, fim } = antes;
+    if (alca === 'ini') ini = Math.min(Math.max(0, Math.round((antes.ini + anda) / passo) * passo), fim - passo);
+    else if (alca === 'fim') fim = Math.max(Math.min(AREA_TEMPOS, Math.round((antes.fim + anda) / passo) * passo), ini + passo);
+    else {
+      ini = Math.min(Math.max(0, antes.ini + anda), AREA_TEMPOS - largura);
+      fim = ini + largura;
+    }
+    if (ini === loop.ini && fim === loop.fim) return;
+    if (!gesto.lembrou) {
+      lembrar(); // (o arrasto inteiro = um passo só no Desfazer)
+      gesto.lembrou = true;
+    }
+    trocarLoop({ manual: true, ini, fim });
+    notasMudaram();
+  }
+  // Retângulo de seleção: seleciona as notas que ele encosta (troca a seleção de antes)
+  function arrastarRetangulo(p, m) {
+    const t0 = tempoEm(Math.min(p.x, gesto.x), m);
+    const t1 = tempoEm(Math.max(p.x, gesto.x), m);
+    const alta = notaEm(Math.min(p.y, gesto.y));
+    const baixa = notaEm(Math.max(p.y, gesto.y));
+    gesto.caixa = { t0, t1, alta, baixa };
+    selecionadas.clear();
+    for (const n of notas) {
+      if (n[2] <= alta && n[2] >= baixa && n[0] < t1 && n[0] + n[1] > t0) selecionadas.add(n);
+    }
+    atualizarFerramentas();
+    pedirDesenho();
+  }
   canvas.addEventListener('pointermove', (evento) => {
     if (!dedos.has(evento.pointerId)) return;
     const p = pontoDe(evento);
@@ -519,6 +755,11 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     const m = medir();
     if (gesto.tipo === 'pinca') {
       if (dedos.size >= 2) moverPinca();
+    } else if (gesto.tipo === 'loop') {
+      arrastarLoop(p);
+    } else if (gesto.tipo === 'retangulo') {
+      if (!gesto.desenhando && Math.hypot(p.x - gesto.x, p.y - gesto.y) > ARRASTO) gesto.desenhando = true;
+      if (gesto.desenhando) arrastarRetangulo(p, m);
     } else if (gesto.tipo === 'regua') {
       vista.x = gesto.xAntes - (p.x - gesto.x) / vista.pxTempo;
       limitarVista(m);
@@ -526,7 +767,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     } else if (gesto.tipo === 'teclas') {
       // Deslizar nas teclas vai tocando nota por nota (igual ao teclado do synth)
       const nota = notaEm(p.y);
-      if (nota !== teclaTocando && nota >= NOTA_MIN && nota <= NOTA_MAX && p.y >= REGUA) {
+      if (nota !== teclaTocando && nota >= NOTA_MIN && nota <= NOTA_MAX && p.y >= regua) {
         soltarTecla();
         tocarTecla(nota);
       }
@@ -553,8 +794,20 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     if (gesto?.tipo === 'nota') {
       soltarTecla();
       notaAtiva = null;
-      if (valeu && !gesto.mexeu) tocouNaNota(gesto.nota);
+      if (modoSelecao) {
+        // Toque (sem arrastar) numa nota que já estava selecionada: sai da seleção
+        if (valeu && !gesto.mexeu && gesto.jaEstava) selecionadas.delete(gesto.nota);
+        atualizarFerramentas();
+      } else if (valeu && !gesto.mexeu) tocouNaNota(gesto.nota);
       else ultimoToque = null;
+      pedirDesenho();
+    }
+    if (gesto?.tipo === 'retangulo') {
+      if (!gesto.desenhando && valeu) {
+        selecionadas.clear(); // tocar no vazio = tira a seleção
+        atualizarFerramentas();
+      }
+      gesto.caixa = null;
       pedirDesenho();
     }
     if (gesto?.tipo === 'grade' && !gesto.rolando && valeu) {
@@ -610,31 +863,47 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   }
 
   // Arrastar: o corpo muda o início (gruda na grade) e a altura; a ponta muda a duração
+  // (Modo Selecionar: o grupo inteiro anda/estica o mesmo tanto que a nota pega, sem sair da grade.)
   function arrastarNota(p) {
-    const { nota, antes } = gesto;
+    const { nota, antes, grupo } = gesto;
     const anda = (p.x - gesto.x) / vista.pxTempo;
     const [ini0, dur0, alt0] = antes;
-    let [inicio, duracao, altura] = antes;
+    let dIni = 0;
+    let dAlt = 0;
+    let dDur = 0;
     if (gesto.modo === 'mover') {
-      inicio = Math.min(Math.max(0, grudar(ini0 + anda)), AREA_TEMPOS - dur0);
-      altura = Math.min(NOTA_MAX, Math.max(NOTA_MIN, alt0 - Math.round((p.y - gesto.y) / vista.linha)));
+      // Quanto anda: a nota pega gruda na grade; o grupo não passa das pontas da grade
+      let menorIni = Infinity, maiorFim = 0, menorAlt = NOTA_MAX, maiorAlt = NOTA_MIN;
+      for (const { antes: a } of grupo) {
+        menorIni = Math.min(menorIni, a[0]);
+        maiorFim = Math.max(maiorFim, a[0] + a[1]);
+        menorAlt = Math.min(menorAlt, a[2]);
+        maiorAlt = Math.max(maiorAlt, a[2]);
+      }
+      dIni = Math.min(Math.max(-menorIni, grudar(ini0 + anda) - ini0), AREA_TEMPOS - maiorFim);
+      dAlt = Math.min(Math.max(NOTA_MIN - menorAlt, -Math.round((p.y - gesto.y) / vista.linha)), NOTA_MAX - maiorAlt);
     } else {
       const menor = Math.min(dur0, grade || DURACAO_MIN_LIVRE);
-      duracao = Math.min(Math.max(menor, grudar(ini0 + dur0 + anda) - ini0), AREA_TEMPOS - ini0);
+      dDur = Math.min(Math.max(menor, grudar(ini0 + dur0 + anda) - ini0), AREA_TEMPOS - ini0) - dur0;
     }
-    if (inicio === nota[0] && duracao === nota[1] && altura === nota[2]) return;
+    const novaAltura = alt0 + dAlt;
+    if (ini0 + dIni === nota[0] && dur0 + dDur === nota[1] && novaAltura === nota[2]) return;
     if (!gesto.lembrou) {
       lembrar(); // (o arrasto inteiro = um passo só no Desfazer)
       gesto.lembrou = true;
     }
-    if (altura !== nota[2]) {
+    if (novaAltura !== nota[2]) {
       soltarTecla(); // mudou de altura: ouve a nota nova
-      tocarTecla(altura);
+      tocarTecla(novaAltura);
     }
-    nota[0] = inicio;
-    nota[1] = duracao;
-    nota[2] = altura;
-    ultimaDuracao = duracao;
+    for (const { nota: n, antes: a } of grupo) {
+      n[0] = a[0] + dIni;
+      n[2] = a[2] + dAlt;
+      // (esticando, cada nota fica com pelo menos 1 passo da grade ou o tamanho que já tinha)
+      const menorDela = Math.min(a[1], grade || DURACAO_MIN_LIVRE);
+      n[1] = Math.min(Math.max(menorDela, a[1] + dDur), AREA_TEMPOS - n[0]);
+    }
+    ultimaDuracao = nota[1];
     notasMudaram();
   }
 
@@ -741,7 +1010,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     const linha = vista.linha;
     const pxTempo = vista.pxTempo;
     geometria = { x0, largura: larguraGrade };
-    const yDa = (nota) => REGUA + (NOTA_MAX - nota) * linha - vista.y;
+    const yDa = (nota) => regua + (NOTA_MAX - nota) * linha - vista.y;
     const xDe = (tempo) => x0 + (tempo - vista.x) * pxTempo;
     // Só as notas e tempos que aparecem na tela são desenhados
     const topo = Math.min(NOTA_MAX, Math.floor(NOTA_MAX + 1 - vista.y / linha));
@@ -751,7 +1020,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     // ----- Grade (recortada na parte dela) -----
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x0, REGUA, larguraGrade, alturaGrade);
+    ctx.rect(x0, regua, larguraGrade, alturaGrade);
     ctx.clip();
     // Fundo das linhas (linha de tecla preta mais escura) e separação entre oitavas
     for (let nota = topo; nota >= baixo; nota--) {
@@ -772,19 +1041,11 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       if (!compasso && !tempo && celula < 6) continue;
       const x = Math.min(xDe(p / DIVISOES), largura - 1);
       ctx.fillStyle = compasso ? cores.guiaForte : tempo ? cores.guia : cores.fina;
-      ctx.fillRect(Math.round(x), REGUA, compasso ? 2 : 1, alturaGrade);
+      ctx.fillRect(Math.round(x), regua, compasso ? 2 : 1, alturaGrade);
     }
-    // Depois do fim do loop: mais escuro, com uma linha marcando onde o loop volta ao começo
-    const xLoop = xDe(comprimento());
-    if (xLoop < largura) {
-      ctx.fillStyle = cores.fundo;
-      ctx.globalAlpha = 0.5;
-      ctx.fillRect(Math.max(x0, xLoop), REGUA, largura - Math.max(x0, xLoop), alturaGrade);
-      ctx.globalAlpha = 0.8;
-      ctx.fillStyle = cores.nota;
-      ctx.fillRect(Math.round(xLoop) - 1, REGUA, 2, alturaGrade);
-      ctx.globalAlpha = 1;
-    }
+    const { ini: loopIni, fim: loopFim } = regiao();
+    const xLoop = xDe(loopFim);
+    const xLoopIni = xDe(loopIni);
     // Notas
     const tocandoAgora = new Set(acesas ? acesas.split(',').map(Number) : []);
     if (teclaTocando !== null) tocandoAgora.add(teclaTocando);
@@ -800,8 +1061,19 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       caixa(ctx, x, y, w, h, 3);
       ctx.fillStyle = cores.nota;
       ctx.fill();
+      const selecionada = selecionadas.has(essa);
+      if (selecionada) {
+        // Selecionada: mais clara, com contorno
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.55;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = cores.texto;
+        ctx.stroke();
+      }
       // A nota sendo arrastada ganha um contorno
-      if (essa === notaAtiva) {
+      if (essa === notaAtiva && !selecionada) {
         ctx.lineWidth = 2;
         ctx.strokeStyle = cores.texto;
         ctx.stroke();
@@ -820,19 +1092,54 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
         ctx.fillText(nomeNota(nota), xTexto, y + h / 2 + 0.5);
       }
     }
+    // Fora do loop: mais escuro (por cima das notas: as de fora não tocam), com uma linha
+    // marcando onde o loop volta ao começo (e, no loop manual, onde ele começa)
+    ctx.fillStyle = cores.fundo;
+    ctx.globalAlpha = 0.5;
+    if (xLoop < largura) ctx.fillRect(Math.max(x0, xLoop), regua, largura - Math.max(x0, xLoop), alturaGrade);
+    if (xLoopIni > x0) ctx.fillRect(x0, regua, Math.min(xLoopIni, largura) - x0, alturaGrade);
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = cores.nota;
+    if (xLoop < largura) ctx.fillRect(Math.round(xLoop) - 1, regua, 2, alturaGrade);
+    if (loop.manual && xLoopIni > x0 && xLoopIni < largura) ctx.fillRect(Math.round(xLoopIni) - 1, regua, 2, alturaGrade);
+    ctx.globalAlpha = 1;
+    // Retângulo de seleção (o dedo arrastando no modo Selecionar)
+    const ret = gesto?.tipo === 'retangulo' ? gesto.caixa : null;
+    if (ret) {
+      const rx = xDe(ret.t0);
+      const ry = yDa(ret.alta);
+      const rw = (ret.t1 - ret.t0) * pxTempo;
+      const rh = (ret.alta - ret.baixa + 1) * linha;
+      ctx.fillStyle = cores.nota;
+      ctx.globalAlpha = 0.12;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = cores.nota;
+      ctx.strokeRect(rx + 0.5, ry + 0.5, rw, rh);
+      ctx.setLineDash([]);
+    }
     ctx.restore();
 
     // ----- Régua: número do compasso e dos tempos + faixa do loop -----
     ctx.fillStyle = cores.barra;
-    ctx.fillRect(0, 0, largura, REGUA);
+    ctx.fillRect(0, 0, largura, regua);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x0, 0, larguraGrade, REGUA);
+    ctx.rect(x0, 0, larguraGrade, regua);
     ctx.clip();
     ctx.fillStyle = cores.nota;
-    ctx.globalAlpha = 0.45;
-    ctx.fillRect(xDe(0), REGUA - 4, comprimento() * pxTempo, 4);
-    ctx.globalAlpha = 1;
+    if (loop.manual) {
+      // Loop manual: faixa azul com uma alça (triângulo) em cada ponta, para arrastar
+      ctx.globalAlpha = 0.28;
+      ctx.fillRect(xLoopIni, 2, xLoop - xLoopIni, regua - 4);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(xLoopIni, regua - 4, xLoop - xLoopIni, 4);
+      ctx.globalAlpha = 1;
+    }
     ctx.textBaseline = 'alphabetic';
     for (let t = Math.floor(vista.x); t < tempoFim; t++) {
       const compasso = Math.floor(t / 4) + 1;
@@ -840,17 +1147,31 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
       if (!doCompasso && pxTempo < 28) continue; // (tempos muito juntos: só o número do compasso)
       ctx.fillStyle = doCompasso ? cores.texto : cores.suave;
       ctx.font = doCompasso ? '700 11px system-ui, sans-serif' : '9px system-ui, sans-serif';
-      ctx.fillText(doCompasso ? `${compasso}` : `${compasso}.${(t % 4) + 1}`, xDe(t) + 4, REGUA - 7);
+      const afasta = loop.manual && t === loopIni ? 15 : 4; // (não fica embaixo da alça)
+      ctx.fillText(doCompasso ? `${compasso}` : `${compasso}.${(t % 4) + 1}`, xDe(t) + afasta, regua - (loop.manual ? 9 : 7));
+    }
+    if (loop.manual) {
+      ctx.fillStyle = cores.nota;
+      ctx.beginPath();
+      ctx.moveTo(xLoopIni, 2);
+      ctx.lineTo(xLoopIni + 13, 2);
+      ctx.lineTo(xLoopIni, regua - 2);
+      ctx.closePath();
+      ctx.moveTo(xLoop, 2);
+      ctx.lineTo(xLoop - 13, 2);
+      ctx.lineTo(xLoop, regua - 2);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
 
     // ----- Teclas do piano (as que estão tocando acendem) e o nome das notas -----
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, REGUA, teclas, alturaGrade);
+    ctx.rect(0, regua, teclas, alturaGrade);
     ctx.clip();
     ctx.fillStyle = cores.preta;
-    ctx.fillRect(0, REGUA, teclas, alturaGrade);
+    ctx.fillRect(0, regua, teclas, alturaGrade);
     ctx.font = `700 ${Math.min(10, linha - 2)}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
@@ -868,10 +1189,10 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
     ctx.restore();
     ctx.textAlign = 'left';
     ctx.fillStyle = cores.barra;
-    ctx.fillRect(0, 0, teclas, REGUA);
+    ctx.fillRect(0, 0, teclas, regua);
 
-    cabeca.style.top = `${REGUA - 8}px`;
-    moverCabeca(ultimaPosicao);
+    cabeca.style.top = `${regua - 8}px`;
+    moverCabeca(tocando ? ultimaPosicao : loopIni); // (parada, a linha fica no começo do loop)
   }
 
   return { abrir, fechar, receber, aberto: () => !tela.hidden };
