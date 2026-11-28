@@ -421,6 +421,7 @@ class ProcessadorSynth extends AudioWorkletProcessor {
       // Sequenciador (piano roll): a música fica no C++, que dispara cada nota na amostra exata
       case 'sequencia':
         this.ponte.definirSequencia(msg.notas, msg.comprimento);
+        this.seqAvisar = true; // (o loop pode ter mudado de tamanho: a tela recalcula a linha)
         break;
       case 'seqTocar':
         c.seqTocar(msg.tocar ? 1 : 0);

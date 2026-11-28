@@ -63,7 +63,6 @@ const TEXTOS = new Map(
     Tocar: 'Play',
     Parar: 'Stop',
     'Toque na grade para criar uma nota': 'Tap the grid to create a note',
-    Compassos: 'Bars',
     'Mais opções': 'More options',
     'Sem nome': 'Untitled',
     'Preset anterior': 'Previous preset',

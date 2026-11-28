@@ -4467,7 +4467,7 @@ html[data-tema='basico'] .pr-dica {
 .pr-dica[hidden] {
   display: none;
 }
-/* Grade + Compassos: na barra; em telas até 760 px, numa caixinha aberta pelo botão ⋯ */
+/* Grade: na barra; em telas até 600 px (celular em pé), numa caixinha aberta pelo botão ⋯ */
 .pr-barra {
   position: relative; /* referência para a caixinha */
 }
@@ -4482,7 +4482,7 @@ html[data-tema='basico'] .pr-dica {
 .piano-roll .pr-mais .icone {
   stroke-width: 3.2;
 }
-@media (max-width: 760px) {
+@media (max-width: 600px) {
   .piano-roll .pr-barra .pr-mais {
     display: inline-flex;
     align-items: center;

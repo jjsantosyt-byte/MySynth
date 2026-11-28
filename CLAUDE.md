@@ -324,6 +324,16 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      abaixo da barra, à direita (fecha tocando fora, no ⋯ ou Esc). Textos novos: Compassos, Mais
      opções. Testado: 800×360 (tudo na barra), 640×360 e 393×760 (caixinha dentro da tela), criar
      → arrastar → compassos → 3 desfazer certos, recarregar o app traz a música de volta.
+   - LOOP AUTOMÁTICO como nas DAWs (28/11/2026, pedido do dono; SUBSTITUI os Compassos da P3c):
+     grade com 64 compassos para rolar (`AREA_TEMPOS` = 256; criar/mover/esticar limitados a ela);
+     o loop vai até o fim do compasso onde a última nota termina, mín. 1 (`comprimento()` calculado
+     das notas). Seletor Compassos TIRADO (escolha do dono; silêncio no fim do loop = botão Loop da
+     P4). Depois do loop: grade escurecida (`--fundo` 50%) + linha azul onde o loop volta. Zoom:
+     mín. 16 compassos na tela; na 1ª abertura, o loop inteiro. Desfazer/guardado só com as notas
+     (o `compassos` antigo do guardado é ignorado). ⋯ só até 600 px (em pé); 640 deitado tem a Grade
+     na barra. O processador avisa a posição ('seq') também ao receber 'sequencia' (o loop muda de
+     tamanho tocando → a linha verde recalcula). ESTICAR pela ponta NÃO toca o preview (pedido do
+     dono); mover continua tocando.
    PRÓXIMO: P4 (acabamento: seleção de várias notas, copiar/colar, botão Loop — precisa do motor).
    Antes do DAW: LFO desenhado (escolhido pelo dono em 29/09/2026).
 
