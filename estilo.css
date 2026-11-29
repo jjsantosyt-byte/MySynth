@@ -4287,7 +4287,11 @@ html[data-tema='basico'] .lfo-editar {
   .cartao-osc .linha-knobs .seletor-setas {
     display: none;
   }
-  /* R6) Oct/Semi/Fine com o nome em cima do número (lado a lado passavam do cartão) */
+}
+/* R6) Oct/Semi/Fine com o nome em cima do número (lado a lado passavam do cartão). Desde
+   28/11/2026 em QUALQUER celular deitado (antes só até 840 px): num celular de testador com
+   915 px, a fonte do aparelho (system-ui) era mais larga e os nomes encostavam nos números. */
+@media (orientation: landscape) and (max-height: 500px) {
   .cartao-osc .linha-afinacao {
     gap: 2px;
   }

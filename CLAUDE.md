@@ -455,7 +455,8 @@ Bloco "CELULAR DEITADO ESTREITO" no fim do estilo.css: "médio" = deitado até 8
 - R5 (≤ 840): nomes dos knobs sem espaçamento extra; títulos dos cartões sem quebrar. (≤ 700):
   títulos curtos na página Cor (`.titulo-curto`: Satur./Distorç./Track/Comp.) e botões de tipo
   curtos (`botoesDeTipo` aceita ['Nome', 'Curto']: Válv., Trans.).
-- R6: Oct/Semi/Fine com o nome EM CIMA do número (≤ 840). (≤ 700): wavetable e tipo de ruído sem
+- R6: Oct/Semi/Fine com o nome EM CIMA do número (≤ 840; desde 28/11/2026 em QUALQUER celular
+  deitado: no celular de um testador, 915 px, a fonte do aparelho encostava os nomes nos números). (≤ 700): wavetable e tipo de ruído sem
   as setas ‹ › (tocar no nome abre a lista), chave On/Off do oscilador = só LED, Loop/One Shot e
   Track/1 ruído numa linha, nomes/números dos knobs do OSC menores.
 - R7: Unison só com o número (arrastar; toque duplo = 1) em ≤ 840; Vozes (aba Global) com setas
