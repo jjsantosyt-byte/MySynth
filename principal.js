@@ -164,7 +164,7 @@ const estado = {
     glide: 0, // segundos do escorregão entre notas (0 = desligado)
     glideSempre: false, // escorregar mesmo sem emendar as notas
     ruidoLigado: false, // ruído somado ao oscilador
-    ruidoTipo: 'white', // 'white', 'pink' ou 'brown'
+    ruidoTipo: 'white', // 'white', 'pink', 'brown' ou 'blue'
     ruidoModo: 'loop', // 'loop' (contínuo) ou 'oneshot' (rajada no começo da nota)
     ruidoDuracao: 0.2, // One Shot: segundos até sumir
     ruidoTrack: false, // a cor do ruído acompanha a nota
@@ -1556,7 +1556,7 @@ document.querySelectorAll('[data-tela-env]').forEach((tela) => {
 
 const botaoRuido = document.getElementById('ruido-ligado');
 const nomeRuido = document.getElementById('ruido-tipo');
-const NOMES_RUIDO = { white: 'White', pink: 'Pink', brown: 'Brown' };
+const NOMES_RUIDO = { white: 'White', pink: 'Pink', brown: 'Brown', blue: 'Blue' };
 
 const modoRuido = document.getElementById('modo-ruido');
 const botaoTrack = document.getElementById('ruido-track');

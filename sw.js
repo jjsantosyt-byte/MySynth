@@ -28,6 +28,7 @@ const ARQUIVOS = [
   'icones/icone-180.png',
   'icones/icone-192.png',
   'icones/icone-512.png',
+  'dsp/amostras.js',
   'dsp/filtro.js',
   'dsp/lfo.js',
   'dsp/modulacao.js',

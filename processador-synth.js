@@ -17,7 +17,7 @@ import { TIPOS_FILTRO } from './dsp/filtro.js';
 import { DESTINOS_MOD, D_PRIMEIRO_EFEITO, ligacoesEmNumeros } from './dsp/modulacao.js';
 import { MOD_EFEITOS } from './dsp/efeitos/modulaveis.js';
 import { FORMAS_LFO, PONTOS_TRIANGULO } from './dsp/lfo.js';
-import { Ponte, BLOCO, CAMPOS_OSC, CAMPOS_LFO, CAMPOS_VOZ, EFEITOS_NO_MOTOR, ROTAS } from './motor/ponte.js';
+import { Ponte, BLOCO, CAMPOS_OSC, CAMPOS_LFO, CAMPOS_VOZ, EFEITOS_NO_MOTOR, MODOS_RUIDO, ROTAS } from './motor/ponte.js';
 
 const MAX_VOZES = 16;
 const UNISON_MAXIMO = 8; // escolha máxima no app (decisão do dono, 27/09/2026: leveza no celular)
@@ -293,12 +293,17 @@ class ProcessadorSynth extends AudioWorkletProcessor {
 
     // Rota de filtro do ruído: 'f1', 'f2', 'f12' (1 depois 2) ou 'f21' (2 depois 1)
     this.rotaRuido = 'f1';
-    // Ruído (o nível é o parâmetro "ruido")
+    // One Shot: um ruído ou um som gravado (o nível é o parâmetro "ruido")
     this.ruidoLigado = false;
-    this.ruidoTipo = 'white';
-    this.ruidoModo = 'loop'; // 'loop' (contínuo) ou 'oneshot' (rajada no ataque)
-    this.ruidoDuracao = 0.2; // One Shot: segundos até sumir
-    this.ruidoTrack = false; // a cor acompanha a nota?
+    this.ruidoTipo = 'white'; // um de TIPOS_RUIDO ou o id de um som ('som:...')
+    this.ruidoModo = 'loop'; // 'loop', 'umavez' (Loop desligado) ou 'oneshot' (presets antigos)
+    this.ruidoDuracao = 0.2; // 'oneshot': segundos até sumir
+    this.ruidoInicio = 0; // ponto do som onde a nota começa (0 a 1)
+    this.ruidoNotaBase = 60; // nota em que o som foi gravado (Track: nela, velocidade normal)
+    this.ruidoTail = 0; // soltura própria, em segundos (0 = a do ENV 1)
+    this.amostras = new Map(); // sons recebidos da tela (id → endereço no C++)
+    this.amostrasSoltas = []; // substituídos/esquecidos: apagados quando nenhuma nota usa
+    this.ruidoTrack = false; // a velocidade (altura) acompanha a nota?
     this.ruidoPitch = 0; // semitons (-24 a +24): mais rápido = mais brilhante
     this.ruidoUnico = true; // só a nota mais recente toca ruído (acordes: 1 ruído só)
 
@@ -401,6 +406,25 @@ class ProcessadorSynth extends AudioWorkletProcessor {
         // tocando com ela, ele continua até trocar: ver liberarTabelas)
         if (this.tabelas.has(msg.id)) this.tabelasSoltas.push(this.tabelas.get(msg.id));
         this.tabelas.delete(msg.id);
+        break;
+      case 'amostra': {
+        // Som do One Shot (montado por dsp/amostras.js): vem uma vez só; o C++ guarda uma cópia.
+        // Para tocar, a opção ruidoTipo recebe o id dele (pode chegar antes ou depois).
+        const endereco = this.ponte.guardarAmostra(msg.amostra);
+        if (!endereco) {
+          this.port.postMessage({ tipo: 'amostraFalhou', id: msg.amostra.id });
+          break;
+        }
+        const antiga = this.amostras.get(msg.amostra.id);
+        if (antiga) this.amostrasSoltas.push(antiga); // substituído
+        this.amostras.set(msg.amostra.id, endereco);
+        this.escreverOneShot();
+        break;
+      }
+      case 'esquecerAmostra':
+        if (this.amostras.has(msg.id)) this.amostrasSoltas.push(this.amostras.get(msg.id));
+        this.amostras.delete(msg.id);
+        this.escreverOneShot();
         break;
       case 'notaOn':
         c.notaOn(msg.nota);
@@ -538,7 +562,16 @@ class ProcessadorSynth extends AudioWorkletProcessor {
         this.ruidoLigado = valor;
         break;
       case 'ruidoModo':
-        this.ruidoModo = valor === 'oneshot' ? 'oneshot' : 'loop';
+        this.ruidoModo = Object.hasOwn(MODOS_RUIDO, valor) ? valor : 'loop';
+        break;
+      case 'ruidoInicio':
+        this.ruidoInicio = Math.min(1, Math.max(0, valor || 0));
+        break;
+      case 'ruidoNotaBase':
+        this.ruidoNotaBase = Math.min(127, Math.max(0, Number.isFinite(valor) ? valor : 60));
+        break;
+      case 'ruidoTail':
+        this.ruidoTail = valor > 0 ? Math.min(10, Math.max(0.01, valor)) : 0;
         break;
       case 'ruidoDuracao':
         this.ruidoDuracao = Math.min(2, Math.max(0.005, valor));
@@ -553,8 +586,9 @@ class ProcessadorSynth extends AudioWorkletProcessor {
         this.ruidoUnico = !!valor;
         break;
       case 'ruidoTipo':
-        // Tipo desconhecido (ex.: preset editado à mão) vira White
-        this.ruidoTipo = TIPOS_RUIDO.includes(valor) ? valor : 'white';
+        // Tipo desconhecido (ex.: preset editado à mão) vira White; 'som:...' = som gravado
+        // (enquanto ele não chegar, silêncio)
+        this.ruidoTipo = TIPOS_RUIDO.includes(valor) || String(valor).startsWith('som:') ? valor : 'white';
         break;
       case 'filtroTipo':
       case 'filtroLigado':
@@ -571,6 +605,7 @@ class ProcessadorSynth extends AudioWorkletProcessor {
         this.rotaRuido = valor;
         break;
     }
+    if (nome.startsWith('ruido')) this.escreverOneShot();
   }
 
   // ---------- Som ----------
@@ -612,6 +647,8 @@ class ProcessadorSynth extends AudioWorkletProcessor {
 
     if (consertos) this.avisarConsertos(consertos);
     if (this.tabelasSoltas.length) this.liberarTabelas();
+    // Sons do One Shot soltos: o C++ só apaga os que nenhuma nota está tocando
+    if (this.amostrasSoltas.length) this.amostrasSoltas = this.amostrasSoltas.filter((a) => !ponte.c.apagarAmostra(a));
     this.vigiarClipper();
     this.medidor.bloco(antes, Date.now(), tamanhoBloco, ponte.c.vozesTocando());
     return true;
@@ -666,6 +703,26 @@ class ProcessadorSynth extends AudioWorkletProcessor {
       f64[i + CAMPOS_LFO.rate] = a.rate;
       f64[i + CAMPOS_LFO.livre] = a.modo === 'livre' ? 1 : 0;
     }
+  }
+
+  // Opções do One Shot → mesa do C++ (a cada bloco e quando mudam: uma nota que chegar antes do
+  // próximo bloco já começa com o som, o modo e o Tail certos)
+  escreverOneShot() {
+    const f64 = this.ponte.f64;
+    const V = CAMPOS_VOZ;
+    const iv = this.ponte.iAjustesVoz;
+    f64[iv + V.ruidoLigado] = this.ruidoLigado ? 1 : 0;
+    const interno = TIPOS_RUIDO.indexOf(this.ruidoTipo);
+    f64[iv + V.ruidoTipo] = Math.max(0, interno);
+    f64[iv + V.amostra] = interno >= 0 ? 0 : this.amostras.get(this.ruidoTipo) ?? -1;
+    f64[iv + V.inicio] = this.ruidoInicio;
+    f64[iv + V.notaBase] = this.ruidoNotaBase;
+    f64[iv + V.tail] = this.ruidoTail;
+    f64[iv + V.ruidoModo] = MODOS_RUIDO[this.ruidoModo];
+    f64[iv + V.ruidoDuracao] = this.ruidoDuracao;
+    f64[iv + V.ruidoTrack] = this.ruidoTrack ? 1 : 0;
+    f64[iv + V.ruidoPitch] = this.ruidoPitch;
+    f64[iv + V.ruidoUnico] = this.ruidoUnico ? 1 : 0;
   }
 
   // Ajustes dos LFOs, dos envelopes (ENV 1 = knobs da aba ENV; ENV 2 e 3) e dos Macros
@@ -723,14 +780,8 @@ class ProcessadorSynth extends AudioWorkletProcessor {
     const iv = ponte.iAjustesVoz;
     for (let k = 0; k < this.oscs.length; k++) f64[iv + V.rotaA + k] = ROTAS[this.oscs[k].ajustes.rota] ?? 0;
     f64[iv + V.rotaRuido] = ROTAS[this.rotaRuido] ?? 0;
-    f64[iv + V.ruidoLigado] = this.ruidoLigado ? 1 : 0;
-    f64[iv + V.ruidoTipo] = TIPOS_RUIDO.indexOf(this.ruidoTipo);
+    this.escreverOneShot();
     f64[iv + V.ruidoNivel] = parametros.ruido[0];
-    f64[iv + V.ruidoOneShot] = this.ruidoModo === 'oneshot' ? 1 : 0;
-    f64[iv + V.ruidoDuracao] = this.ruidoDuracao;
-    f64[iv + V.ruidoTrack] = this.ruidoTrack ? 1 : 0;
-    f64[iv + V.ruidoPitch] = this.ruidoPitch;
-    f64[iv + V.ruidoUnico] = this.ruidoUnico ? 1 : 0;
     const filtros = [parametros.cutoff, parametros.resonancia, parametros.cutoff2, parametros.resonancia2].map(fatia);
     for (let n = 0; n < 4; n++) {
       f64.set(filtros[n], ponte.iCortesResos + n * BLOCO);

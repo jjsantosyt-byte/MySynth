@@ -36,10 +36,14 @@ export const CAMPOS_LFO = { forma: 0, rate: 1, livre: 2 };
 // Ajustes das vozes (mesma ordem do enum CampoVoz em motor.cpp)
 export const CAMPOS_VOZ = {
   rotaA: 0, rotaB: 1, rotaC: 2, rotaRuido: 3,
-  ruidoLigado: 4, ruidoTipo: 5, ruidoNivel: 6, ruidoOneShot: 7, ruidoDuracao: 8, ruidoTrack: 9,
+  ruidoLigado: 4, ruidoTipo: 5, ruidoNivel: 6, ruidoModo: 7, ruidoDuracao: 8, ruidoTrack: 9,
   ruidoPitch: 10, ruidoUnico: 11,
   qtdCortes1: 12, qtdResos1: 13, qtdCortes2: 14, qtdResos2: 15,
+  amostra: 16, inicio: 17, notaBase: 18, tail: 19, // One Shot
 };
+// Modos do One Shot → número no C++ ('oneshot' = o dos presets antigos: some desde o ataque, no
+// tempo da Duração; 'umavez' = Loop desligado: toca o som inteiro, uma vez)
+export const MODOS_RUIDO = { loop: 0, oneshot: 1, umavez: 2 };
 // Efeitos calculados no C++: número de cada um (enum EF_... em motor.cpp) e os seus ajustes,
 // na mesma ordem dos enums SAT_/DIS_/CampoFt/EQ_/CO_/PH_/FL_/CH_/DL_/RV_ de lá. "tipos" = a lista que vira número.
 // (O Filtro Track troca de tipo por ftTipo, com transição suave; "referencia" = nota tocada.)
@@ -167,5 +171,15 @@ export class Ponte {
       }
     }
     return t;
+  }
+
+  // Guarda um som do One Shot (montado por dsp/amostras.js) dentro do C++. Devolve o endereço
+  // dele (0 = falhou).
+  guardarAmostra({ niveis, tamanho, taxa }) {
+    const a = this.c.criarAmostra(niveis[0].length, tamanho, niveis.length, taxa);
+    if (!a) return 0;
+    this.renovar(); // a memória pode ter crescido
+    niveis.forEach((canais, n) => canais.forEach((som, c) => this.f32.set(som, this.c.amostraDados(a, n, c) / 4)));
+    return a;
   }
 }

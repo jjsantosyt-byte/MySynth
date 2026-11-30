@@ -442,6 +442,41 @@ grade Off/4/8/16, modelos prontos (rampa, triângulo, degraus, sidechain).
   Claro, arrastar/criar/curvar/apagar/modelos/Espelhar, os dois desfazer, ficha acompanha.
   ACHADO (não é do LFO): em 640×360 o app TODO ficava quebrado → consertado na revisão abaixo.
 
+**ONE SHOT no lugar do Ruído (30/11/2026, plano aprovado: O1 motor → O2 tela → O3 guardar).** O cartão
+Ruído vira "One Shot": ruídos + sons gravados (de fábrica e importados). Decidido pelo dono: 4º ruído =
+Blue; Tail = como um release; UM botão só "Loop" (vem LIGADO nos ruídos, DESLIGADO nos importados e
+nos outros sons); o dono vai GRAVAR ele mesmo os sons de fábrica (strings, piano). Controles: Nível,
+Pitch, Início, Tail, Loop, Track, Nota base, "1 som" (desligado nos sons gravados).
+- O1 (30/11/2026, FEITA; motor versão 11; a tela ainda é a antiga, só ganhou o Blue):
+  - Sons: `dsp/amostras.js` (`montarAmostra(id, canais, taxa)`, roda na TELA) monta até 8 níveis
+    (cada um com metade dos pontos, filtro meia-banda sem atraso: ponto k = posição k × 2^n).
+    Recados: 'amostra' { amostra } (1 vez por som; erro → 'amostraFalhou' { id }), 'esquecerAmostra'
+    { id }. Para tocar: opção `ruidoTipo` = id do som, que tem que começar com 'som:' (som que ainda
+    não chegou = silêncio). Ponte: `guardarAmostra`. C++: `Amostra`, `criarAmostra`, `amostraDados`,
+    `apagarAmostra` (0 = uma nota ainda usa; o JS tenta de novo: `amostrasSoltas`). Mono/estéreo.
+  - Opções novas (a tela ainda não usa; pôr no SOM_PADRAO na O2 com estes valores iniciais, senão os
+    presets antigos mudam): `ruidoInicio` 0 (0–1), `ruidoNotaBase` 60, `ruidoTail` 0 (0 = soltura do
+    ENV 1; 0,01–10 s). `ruidoModo`: 'loop' | 'umavez' (Loop desligado: toca até o fim, 1 vez) |
+    'oneshot' (SÓ presets antigos — Hi-Hat, Snare, Sad Keys: some desde o ataque, pela Duração; não
+    tirar). O destino `ruidoDuracao` modula o Tail nos outros modos (só se Tail > 0).
+  - Tail: segurando, segue o ENV 1; ao soltar, o One Shot cai sozinho no tempo do Tail (`envTail` +
+    rotas 4–7 só dele, com filtros próprios), mesmo com o ENV 1 já parado (a voz segue ocupada, sem
+    calcular osciladores; acabou o som = voz livre). `Voz::ativa()`; vale o Tail do início da nota.
+  - Leitura (`tocarAmostra`): cúbica (Hermite), nível até ~1,41× mais rápido; duas `Cabeca`s (a
+    antiga some suave): nota repetida/troca de nível 3 ms, volta do loop 20 ms de potência igual
+    (do Início ao fim), entrada 1,5 ms, fim do som 3 ms. Trocar de som segurando: some, troca, começa.
+    Ruídos em loop/'oneshot' = a conta antiga. Opções vão à mesa na hora (`escreverOneShot`).
+  - Medido (`node _antigo/teste/rodar-node.mjs teste-o1.js igual blue afinacao tail estalos chiado
+    outros peso`, sem navegador; contra `_antigo/v10` + `_antigo/motor-v10.wasm`): 9 cenários da F4 + 4
+    de ruído IDÊNTICOS; Blue +3 dB/oitava, RMS 0,347 (White 0,346); afinação certa (44,1 e 48 kHz);
+    Tail 0,02/0,5/2 s → -60 dB em 0,02/0,50/2,00 s; 13 casos sem estalo; chiado -55 a -103 dB (nos
+    limites entre níveis perde até ~6 dB em 16 kHz); 40 sons de 10 s trocados: memória parada em 21 MB.
+    Montar 10 s estéreo ~0,7 s na tela; copiar para o motor até ~9 ms (PC; pode dar uma falha
+    curtinha se houver som tocando: conferir na O2). Peso: 8 notas + ruído 5,6 → 5,9%; + som 7,8%.
+- O2 (PRÓXIMA): cartão novo, lista (Fábrica/Meus/Importar), botão Loop, knobs Início/Tail/Nota base,
+  traduções; Tail 0 aparece como "ENV 1". O3: guardar no aparelho, ir junto no .synth, pasta
+  `samples/` (pôr no sw.js e no app-android/preparar.sh).
+
 **REVISÃO DA TELA DEITADO 800×360 / 640×360 (29/09/2026, R1–R7 aprovados pelo dono, em teste).**
 Bloco "CELULAR DEITADO ESTREITO" no fim do estilo.css: "médio" = deitado até 840 px de largura;
 "menor" = deitado até 700 px. O iPhone (852) NÃO muda (só as setas das Vozes, maiores).
@@ -1032,6 +1067,7 @@ Medido (serra, LP24 +12 st): 4º harmônico vs 1º = -36,3 dB em C3 e em C5 (Tra
 - `processador-synth.js` — AudioWorklet: repassa mensagens e knobs ao motor em C++ (o "carteiro")
 - `motor/motor.cpp` + `motor/compilar.bat` → `motor/motor.wasm` — motor em C++ (WebAssembly): TODO o som (gerente de vozes, vozes, 10 efeitos, volume, soft clipper, sorteios)
 - `dsp/warp.js` — contas do Warp (Sync, Bend, PWM)
+- `dsp/amostras.js` — prepara os sons gravados do One Shot (níveis sem chiado), antes de irem ao motor
 - `dsp/filtro.js`, `dsp/ruido.js` — tipos de filtro/ruído e a fórmula da curva desenhada (as contas estão no motor.cpp)
 - `dsp/lfo.js`, `dsp/modulacao.js` — listas de formas/fontes/destinos (as contas estão no motor.cpp)
 - `interface/knob.js` — knob reutilizável (escalas e formatos de número)

@@ -1161,17 +1161,19 @@ int tipoFiltroEscolhido[2] = { T_LP24, T_LP24 };
 bool filtroLigadoEscolhido[2] = { false, false };
 
 // ---------- Ruído (igual ao antigo dsp/ruido.js) ----------
-// Para cada tipo (White, Pink, Brown), UM trecho de 4 s montado ao ligar; as notas tocam o
+// Para cada tipo (White, Pink, Brown, Blue), UM trecho de 4 s montado ao ligar; as notas tocam o
 // trecho como um "sample" (em loop ou One Shot), mais rápido ou mais devagar.
 constexpr double SEGUNDOS_TRECHO = 4;
 constexpr int EMENDA = 4096; // mistura suave entre o fim e o começo (loop sem estalo)
-constexpr double NOTA_BASE_RUIDO = 60; // C4: nesta nota o ruído toca na velocidade normal
-float* trechosRuido[3] = { nullptr, nullptr, nullptr };
+constexpr int N_RUIDOS = 4;
+float* trechosRuido[N_RUIDOS] = { nullptr, nullptr, nullptr, nullptr };
 int tamanhoTrecho = 0;
+
+constexpr double GANHO_BLUE = 0.336; // mesmo volume médio dos outros (~0,35 RMS, medido)
 
 struct GeradorRuido {
   uint32_t estado;
-  double p0 = 0, p1 = 0, p2 = 0, marrom = 0;
+  double p0 = 0, p1 = 0, p2 = 0, marrom = 0, rosaAnterior = 0;
   explicit GeradorRuido(uint32_t semente) {
     estado = static_cast<uint32_t>(static_cast<uint64_t>(semente) * 2654435761u);
     if (!estado) estado = 1;
@@ -1184,14 +1186,24 @@ struct GeradorRuido {
     estado = x;
     return estado / 2147483648.0 - 1;
   }
+  // Soma de 3 filtros suaves (receita de Paul Kellet, versão econômica)
+  double rosa(double branco) {
+    p0 = 0.99765 * p0 + branco * 0.099046;
+    p1 = 0.963 * p1 + branco * 0.2965164;
+    p2 = 0.57 * p2 + branco * 1.0526913;
+    return p0 + p1 + p2 + branco * 0.1848;
+  }
   double proximo(int tipo) {
     const double branco = sortear();
     switch (tipo) {
-      case 1: // pink: soma de 3 filtros suaves (receita de Paul Kellet, versão econômica)
-        p0 = 0.99765 * p0 + branco * 0.099046;
-        p1 = 0.963 * p1 + branco * 0.2965164;
-        p2 = 0.57 * p2 + branco * 1.0526913;
-        return (p0 + p1 + p2 + branco * 0.1848) * 0.197;
+      case 1: // pink: cai 3 dB por oitava
+        return rosa(branco) * 0.197;
+      case 3: { // blue: sobe 3 dB por oitava (o pink cai 3; a diferença entre vizinhas sobe 6)
+        const double r = rosa(branco);
+        const double azul = r - rosaAnterior;
+        rosaAnterior = r;
+        return azul * GANHO_BLUE;
+      }
       case 2: // brown: vai somando o branco devagar, com vazamento
         marrom = (marrom + 0.02 * branco) / 1.02;
         return marrom * 3.5 * 1.71;
@@ -1215,12 +1227,73 @@ void montarTrecho(int tipo, float* trecho, int tamanho) {
   std::free(cru);
 }
 
+// ---------- One Shot: sons gravados ("amostras") ----------
+// Um som que a tela manda (piano, strings, importados): mono ou estéreo, de qualquer tamanho.
+// Para não chiar nas notas agudas, ele vem em vários níveis (montados por dsp/amostras.js):
+// o nível n tem metade dos pontos (e dos agudos) do n - 1; o ponto k dele fica exatamente
+// na posição k × 2^n do som original. Quanto mais rápido o som toca, mais alto o nível.
+// Os ruídos internos também viram uma Amostra (1 nível, mono), para o modo "toca 1 vez".
+constexpr int MAX_NIVEIS_AMOSTRA = 8;
+constexpr int MAX_TAMANHO_AMOSTRA = 1 << 23; // pontos por canal (~3 minutos a 48 kHz)
+struct Amostra {
+  int canais, tamanho, qtdNiveis;
+  double taxaOriginal; // taxa em que o som foi gravado
+  float* dados;        // [nível][canal][ponto]
+  float* niveis[MAX_NIVEIS_AMOSTRA][2]; // onde começa cada nível/canal (mono: os dois iguais)
+  int tamanhoNivel(int n) const { return (tamanho + (1 << n) - 1) >> n; }
+};
+Amostra ruidosInternos[N_RUIDOS];
+inline bool ehInterna(const Amostra* a) { return a >= ruidosInternos && a < ruidosInternos + N_RUIDOS; }
+
+// Lê o som no ponto "pos" (medido no nível 0) com interpolação cúbica (Hermite), direto do
+// nível pedido. Fora do som = silêncio.
+inline double lerHermiteAmostra(const float* som, int tamanho, double p) {
+  if (p < 0 || p >= tamanho) return 0;
+  const int i = static_cast<int>(p);
+  const double f = p - i;
+  const double a = i > 0 ? som[i - 1] : 0;
+  const double b = som[i];
+  const double c = i + 1 < tamanho ? som[i + 1] : 0;
+  const double d = i + 2 < tamanho ? som[i + 2] : 0;
+  const double c1 = 0.5 * (c - a);
+  const double c2 = a - 2.5 * b + 2 * c - 0.5 * d;
+  const double c3 = 0.5 * (d - a) + 1.5 * (b - c);
+  return ((c3 * f + c2) * f + c1) * f + b;
+}
+
+// "Cabeça" de leitura: um ponto andando por um som. Cada voz tem duas: a atual e a antiga (que
+// some suave quando a atual pula de lugar: nota repetida, volta do loop, troca de nível).
+struct Cabeca {
+  const Amostra* fonte;
+  double pos, velocidade; // em pontos do nível 0
+  int nivel;              // -1 = ainda não escolhido (nota nova)
+  void ler(double& e, double& d) const {
+    const int n = nivel < 0 ? 0 : nivel;
+    const int tamanho = fonte->tamanhoNivel(n);
+    const double p = pos / (1 << n);
+    e = lerHermiteAmostra(fonte->niveis[n][0], tamanho, p);
+    d = fonte->canais > 1 ? lerHermiteAmostra(fonte->niveis[n][1], tamanho, p) : e;
+  }
+};
+
+// Modo: LOOP, ONE_SHOT_ANTIGO (presets antigos: some desde o ataque, no tempo da Duração) ou
+// UMA_VEZ (toca do Início até o fim do som, uma vez)
+enum { R_LOOP, R_ONE_SHOT_ANTIGO, R_UMA_VEZ };
+constexpr double FADE_PULO = 0.003;    // nota repetida / troca de nível: mistura de 3 ms
+constexpr double FADE_ENTRADA = 0.0015; // som começando no meio da onda (Início > 0)
+constexpr double FADE_LOOP = 0.02;     // volta do loop: mistura de 20 ms
+constexpr double FADE_FIM = 0.003;     // fim do som (arquivo cortado no meio da onda)
+constexpr int MIN_LOOP = 512;          // pontos: o menor loop possível (Início no fim do som)
+
 // ---------- Mesa: ajustes da voz (o JS escreve por bloco) ----------
 enum CampoVoz {
   V_ROTA_A, V_ROTA_B, V_ROTA_C, V_ROTA_RUIDO, // rotas: 0 = F1, 1 = F2, 2 = F1→F2, 3 = F2→F1
-  V_RUIDO_LIGADO, V_RUIDO_TIPO, V_RUIDO_NIVEL, V_RUIDO_ONESHOT, V_RUIDO_DURACAO, V_RUIDO_TRACK,
+  V_RUIDO_LIGADO, V_RUIDO_TIPO, V_RUIDO_NIVEL, V_RUIDO_MODO, V_RUIDO_DURACAO, V_RUIDO_TRACK,
   V_RUIDO_PITCH, V_RUIDO_UNICO,
   V_QTD_CORTES1, V_QTD_RESOS1, V_QTD_CORTES2, V_QTD_RESOS2, // 1 valor ou 1 por amostra
+  // One Shot: som escolhido (endereço; 0 = o ruído do V_RUIDO_TIPO; -1 = som que não existe =
+  // silêncio), Início (0 a 1), Nota base e Tail (segundos; 0 = a soltura do ENV 1)
+  V_AMOSTRA, V_INICIO, V_NOTA_BASE, V_TAIL,
   N_CAMPOS_VOZ
 };
 double ajustesVoz[N_CAMPOS_VOZ];
@@ -1232,13 +1305,15 @@ constexpr double LOG_FAIXA_CORTE = 6.907755278982137; // log(1000)
 constexpr double PITCH_RUIDO_MAX = 24;
 constexpr double DURACAO_RUIDO_MIN = 0.005;
 constexpr double LOG_FAIXA_DURACAO = 5.991464547107982; // log(2 / 0,005)
+constexpr double TAIL_MIN = 0.01; // Tail modulado anda na escala do knob (10 ms a 10 s)
+constexpr double LOG_FAIXA_TAIL = 6.907755278982137; // log(1000)
 
 inline double notaParaFrequencia(double nota) { return 440 * std::pow(2.0, (nota - 69) / 12); }
 
 // ---------- Uma voz (uma nota tocando) ----------
 //   OSC A, B, C ─┐
 //                ├─ cada um pela sua rota de filtro ─→ ENV 1 (volume)
-//   ruído ───────┘
+//   One Shot ────┘ (com Tail: rotas e soltura próprias, para sobrar depois do ENV 1)
 // + as fontes de modulação da própria nota (LFOs Retrig, ENV 2 e 3).
 struct Etapa {
   int numero; // 0 = Filtro 1, 1 = Filtro 2
@@ -1266,13 +1341,25 @@ struct Voz {
   bool modNova;   // ainda não tem "pedaço anterior"
   bool modZerada; // mod e modAnterior todos em zero
 
-  Rota rotas[4];  // f1, f2, f12 (1 → 2), f21 (2 → 1)
-  int usadas[4];  // rotas com som neste bloco, na ordem em que foram usadas
+  // f1, f2, f12 (1 → 2), f21 (2 → 1); as 4 últimas são iguais, só para o One Shot com Tail
+  // (o volume delas é o "envTail", não o ENV 1)
+  Rota rotas[8];
+  int usadas[8];  // rotas com som neste bloco, na ordem em que foram usadas
   int qtdUsadas;
   FiltroModulado filtrosMod[2];
 
-  double ruidoPos, nivelRuido, ruidoOneShot; // posição no trecho, nível suavizado, queda do One Shot
-  double ruidoBloco[BLOCO];
+  // One Shot (ruído ou som gravado)
+  Cabeca cabeca, antiga;             // de onde lê agora; a antiga some suave (fonte nula = nenhuma)
+  int fade, fadeTotal;               // amostras que faltam da mistura entre as duas
+  bool fadeLoop;                     // volta do loop: mistura de potência igual
+  double ganhoAntiga;                // nível da antiga (< 0 = o mesmo da atual)
+  bool nivelDireto;                  // nota nova: o nível já começa no lugar (ataque inteiro)
+  bool caminhoNovo;                  // no último bloco, tocou pelo caminho dos sons gravados?
+  bool ruidoDoZero;                  // a nota começou com a voz em silêncio
+  double nivelRuido, ruidoOneShot;   // nível suavizado, queda do One Shot antigo
+  double ruidoE[BLOCO], ruidoD[BLOCO];
+  Envelope envTail;                  // com Tail: igual ao ENV 1, mas solta no tempo do Tail
+  bool usaTail;                      // decidido quando a nota começa
 
   double altura, alturaAlvo, passoGlide, frequencia; // Glide: em semitons
   double fases[MAX_UNISON]; // pontos de início sorteados para a nota nova
@@ -1288,12 +1375,12 @@ struct Voz {
     modNova = true;
     modZerada = true;
     const int numeros[4][2] = { { 0, -1 }, { 1, -1 }, { 0, 1 }, { 1, 0 } };
-    for (int r = 0; r < 4; r++) {
+    for (int r = 0; r < 8; r++) {
       Rota& rota = rotas[r];
-      rota.qtdEtapas = numeros[r][1] < 0 ? 1 : 2;
+      rota.qtdEtapas = numeros[r % 4][1] < 0 ? 1 : 2;
       for (int e = 0; e < rota.qtdEtapas; e++) {
         Etapa& etapa = rota.etapas[e];
-        etapa.numero = numeros[r][e];
+        etapa.numero = numeros[r % 4][e];
         for (Filtro& f : etapa.par) {
           f.nascer();
           f.definirTipo(tipoFiltroEscolhido[etapa.numero]);
@@ -1307,13 +1394,23 @@ struct Voz {
       f.coef.variavel = true;
       f.novo = true;
     }
-    ruidoPos = nivelRuido = 0;
+    cabeca = antiga = { nullptr, 0, 1, -1 };
+    fade = fadeTotal = 0;
+    fadeLoop = nivelDireto = caminhoNovo = usaTail = false;
+    ruidoDoZero = true;
+    ganhoAntiga = -1;
+    nivelRuido = 0;
     ruidoOneShot = 1;
+    envTail.zerar();
     altura = alturaAlvo = 69;
     passoGlide = 0;
     frequencia = 440;
     fasesPendentes = false;
   }
+
+  // A voz ainda soa? (o ENV 1 ou, com Tail, o fim do One Shot)
+  bool ativa() const { return envs[0].ativo() || (usaTail && envTail.ativo()); }
+  double nivelVolume() const { return usaTail && envTail.nivel > envs[0].nivel ? envTail.nivel : envs[0].nivel; }
 
   // Tipo (campo 0) ou liga/desliga (campo 1) do Filtro "numero": todas as etapas dele
   void definirFiltro(int numero, int campo, int valor) {
@@ -1357,7 +1454,7 @@ struct Voz {
 
   // Caixa de uma rota neste bloco (na primeira vez que é usada: zera e entra na lista)
   Rota& caixa(int r, int tamanho) {
-    if (r < 0 || r > 3) r = 0;
+    if (r < 0 || r > 7) r = 0;
     Rota& rota = rotas[r];
     if (!rota.usada) {
       for (int i = 0; i < tamanho; i++) rota.somaE[i] = rota.somaD[i] = 0;
@@ -1386,26 +1483,171 @@ struct Voz {
     f.pontas[0] = f.pontas[1];
   }
 
-  // Calcula o som desta voz no bloco (em saidaE/saidaD). "v" = número dela.
-  // "sorteioRuido" (0 a 1, ou < 0 = nenhum): nota nova, o ruído recomeça (Loop: de um ponto
-  // sorteado; One Shot: do início). "dona" = é a voz da nota mais recente (o "1 ruído").
-  void processar(int v, int tamanho, double sorteioRuido, bool dona) {
-    const bool oneShot = ajustesVoz[V_RUIDO_ONESHOT] != 0;
-    const int tipoRuido = static_cast<int>(ajustesVoz[V_RUIDO_TIPO]);
-    const float* trecho = trechosRuido[tipoRuido >= 0 && tipoRuido < 3 ? tipoRuido : 0];
+  // Som do One Shot escolhido na tela (nullptr = um que não existe: silêncio)
+  static const Amostra* amostraPedida() {
+    const double endereco = ajustesVoz[V_AMOSTRA];
+    if (endereco < 0) return nullptr;
+    if (endereco > 0) return reinterpret_cast<const Amostra*>(static_cast<uintptr_t>(endereco));
+    const int tipo = static_cast<int>(ajustesVoz[V_RUIDO_TIPO]);
+    return &ruidosInternos[tipo >= 0 && tipo < N_RUIDOS ? tipo : 0];
+  }
+  // Ponto do som onde a nota começa (Início). Em loop, sobra sempre um pedaço para repetir.
+  static double pontoInicial(const Amostra* a, bool loop) {
+    const double p = limitar01(ajustesVoz[V_INICIO]) * (a->tamanho - 1);
+    const double maximo = loop ? a->tamanho - MIN_LOOP : a->tamanho - 1;
+    return std::floor(p < maximo ? p : maximo > 0 ? maximo : 0);
+  }
+  // A cabeça atual vai pular: a de agora vira a "antiga" e some suave em "amostras"
+  void misturar(double amostras, bool loop, double ganho) {
+    antiga = cabeca;
+    ganhoAntiga = ganho;
+    fadeLoop = loop;
+    fade = fadeTotal = amostras > 1 ? static_cast<int>(amostras) : 1;
+  }
+  // Um som começa agora na cabeça atual (sem antiga): entrada suave, para não estalar
+  void entrarSuave() {
+    antiga.fonte = nullptr;
+    fadeLoop = false;
+    fade = fadeTotal = static_cast<int>(FADE_ENTRADA * taxa);
+  }
+
+  // Começo do bloco: decide qual som toca e, numa nota nova, de onde ele começa
+  void prepararOneShot(double sorteioRuido) {
+    const int modo = static_cast<int>(ajustesVoz[V_RUIDO_MODO]);
+    const Amostra* pedida = amostraPedida();
+    const bool novo = pedida && !(ehInterna(pedida) && modo != R_UMA_VEZ);
     if (sorteioRuido >= 0) {
-      ruidoPos = oneShot ? 0 : std::floor(sorteioRuido * tamanhoTrecho);
+      // Nota nova. Se o som anterior ainda soava nesta voz, ele some suave em 3 ms (os ruídos
+      // em loop pulam direto: num ruído não se ouve)
+      const bool soava = !ruidoDoZero && cabeca.fonte && nivelRuido > 1e-5;
+      if (soava && (novo || caminhoNovo)) misturar(FADE_PULO * taxa, false, nivelRuido);
+      else if (novo) entrarSuave();
+      else {
+        antiga.fonte = nullptr;
+        fade = 0;
+      }
+      cabeca.fonte = pedida;
+      cabeca.nivel = -1;
+      if (pedida) {
+        if (novo) cabeca.pos = pontoInicial(pedida, modo == R_LOOP);
+        else cabeca.pos = modo == R_ONE_SHOT_ANTIGO ? 0 : std::floor(sorteioRuido * tamanhoTrecho);
+      }
+      nivelDireto = novo;
       ruidoOneShot = 1;
+      ruidoDoZero = false;
+    } else if (cabeca.fonte != pedida) {
+      if (ehInterna(cabeca.fonte) && ehInterna(pedida)) {
+        cabeca.fonte = pedida; // de um ruído para outro: direto
+      } else if (nivelRuido < 1e-3) {
+        // Trocou de som com a nota tocando: o anterior já sumiu (alvo 0 em somarOneShot)
+        cabeca.fonte = pedida;
+        cabeca.nivel = -1;
+        nivelRuido = 0;
+        if (pedida) cabeca.pos = pontoInicial(pedida, modo == R_LOOP);
+        entrarSuave();
+      }
     }
+    caminhoNovo = cabeca.fonte && !(ehInterna(cabeca.fonte) && modo != R_UMA_VEZ);
+    // Um ruído que tocava uma vez e voltou para o loop: a posição tem que caber no trecho
+    if (!caminhoNovo && cabeca.fonte && cabeca.pos >= tamanhoTrecho) cabeca.pos = 0;
+  }
+
+  // Mistura da antiga neste instante: devolve o peso da atual e soma a antiga em e/d
+  double somarAntiga(double& e, double& d) {
+    const double t = 1 - static_cast<double>(fade) / fadeTotal;
+    double peso = t;
+    if (antiga.fonte) {
+      // Loop: sons diferentes = potência igual; o resto: mistura reta
+      double pesoAntiga = 1 - t;
+      if (fadeLoop) {
+        peso = std::sin(t * PI / 2);
+        pesoAntiga = std::cos(t * PI / 2);
+      }
+      double ae, ad;
+      antiga.ler(ae, ad);
+      pesoAntiga *= ganhoAntiga < 0 ? nivelRuido : ganhoAntiga;
+      e += ae * pesoAntiga;
+      d += ad * pesoAntiga;
+      antiga.pos += antiga.velocidade;
+    }
+    if (--fade == 0) antiga.fonte = nullptr;
+    return peso;
+  }
+
+  // One Shot num pedaço, para os sons gravados (e os ruídos no modo "toca 1 vez").
+  // "alvo" = nível pedido; "semitons" = quanto a nota está acima/abaixo da velocidade normal.
+  void tocarAmostra(int inicio, int fim, double alvo, double semitons, double s) {
+    const Amostra& a = *cabeca.fonte;
+    const bool loop = static_cast<int>(ajustesVoz[V_RUIDO_MODO]) == R_LOOP;
+    double velocidade = a.taxaOriginal / taxa;
+    if (semitons != 0) velocidade *= std::pow(2.0, semitons / 12);
+    cabeca.velocidade = velocidade;
+    // Nível sem chiado: até ~1,4x mais rápido que o original do nível, o que sobra de agudos
+    // dobrados fica bem no alto (e quase não existe num som gravado)
+    int nivel = 0;
+    for (double v = velocidade; v > 1.4142 && nivel < a.qtdNiveis - 1; v *= 0.5) nivel++;
+    if (cabeca.nivel < 0) {
+      cabeca.nivel = nivel;
+    } else if (cabeca.nivel != nivel && fade == 0) {
+      misturar(FADE_PULO * taxa, false, -1);
+      cabeca.nivel = nivel;
+    }
+    // Loop: do Início até o fim; a volta acontece um pouco antes do fim, com mistura
+    const double comeco = loop ? pontoInicial(&a, true) : 0;
+    double volta = FADE_LOOP * taxa;
+    const double maximo = 0.4 * (a.tamanho - comeco) / velocidade;
+    if (volta > maximo) volta = maximo;
+    const double pontoVolta = a.tamanho - volta * velocidade;
+    const double fadeFim = FADE_FIM * taxa * velocidade;
+    for (int i = inicio; i < fim; i++) {
+      nivelRuido += (alvo - nivelRuido) * s;
+      if (loop && fade == 0 && cabeca.pos >= pontoVolta) {
+        misturar(volta, true, -1);
+        const double excesso = cabeca.pos - pontoVolta;
+        cabeca.pos = comeco + (excesso < volta * velocidade ? excesso : 0);
+      }
+      double e, d;
+      cabeca.ler(e, d);
+      double nivelAtual = nivelRuido;
+      if (!loop) {
+        const double resto = a.tamanho - cabeca.pos;
+        if (resto < fadeFim) nivelAtual *= resto > 0 ? resto / fadeFim : 0;
+      }
+      double somaE = 0, somaD = 0;
+      if (fade > 0) nivelAtual *= somarAntiga(somaE, somaD);
+      ruidoE[i] = e * nivelAtual + somaE;
+      ruidoD[i] = d * nivelAtual + somaD;
+      cabeca.pos += velocidade;
+    }
+  }
+
+  // Calcula o som desta voz no bloco (em saidaE/saidaD). "v" = número dela.
+  // "sorteioRuido" (0 a 1, ou < 0 = nenhum): nota nova, o One Shot recomeça (ruído em loop: de
+  // um ponto sorteado). "dona" = é a voz da nota mais recente (o "1 som").
+  void processar(int v, int tamanho, double sorteioRuido, bool dona) {
+    const int modoRuido = static_cast<int>(ajustesVoz[V_RUIDO_MODO]);
+    const bool oneShot = modoRuido == R_ONE_SHOT_ANTIGO;
+    prepararOneShot(sorteioRuido);
+    // Só o fim do One Shot (Tail) ainda soa: os osciladores já estão em silêncio (não calcula)
+    const bool soTail = !envs[0].ativo();
     // Nota nova: os osciladores recebem os pontos de início sorteados
     if (fasesPendentes) {
       for (int k = 0; k < N_OSC; k++) osciladores[v][k].reiniciar(k, fases);
       fasesPendentes = false;
     }
     for (int e = 0; e < 3; e++) envs[e].definir(ajustesEnv[e][0], ajustesEnv[e][1], ajustesEnv[e][2], ajustesEnv[e][3]);
+    if (usaTail) {
+      // Tail = a soltura do One Shot (0 = a do ENV 1); modulado na escala do knob
+      double tail = ajustesVoz[V_TAIL] > 0 ? ajustesVoz[V_TAIL] : ajustesEnv[0][3];
+      if (!oneShot && mod[D_RUIDO_DURACAO] != 0) {
+        const double posicao = std::log(tail / TAIL_MIN) / LOG_FAIXA_TAIL + mod[D_RUIDO_DURACAO];
+        tail = TAIL_MIN * std::exp(limitar01(posicao) * LOG_FAIXA_TAIL);
+      }
+      envTail.definir(ajustesEnv[0][0], ajustesEnv[0][1], ajustesEnv[0][2], tail);
+    }
     for (auto& osc : osciladores[v]) osc.limpar(tamanho);
     for (int k = 0; k < N_OSC; k++) tocou[k] = false;
-    for (int i = 0; i < tamanho; i++) ruidoBloco[i] = 0;
+    for (int i = 0; i < tamanho; i++) ruidoE[i] = ruidoD[i] = 0;
     bool temRuido = false;
 
     const bool modulaF1 = usos[D_CUTOFF] || usos[D_RESO];
@@ -1443,53 +1685,75 @@ struct Voz {
       }
 
       // 2) Osciladores A, B, C (desligado e já em silêncio: não calcula nada)
-      for (int k = 0; k < N_OSC; k++) {
+      for (int k = 0; k < N_OSC && !soTail; k++) {
         OscVoz& osc = osciladores[v][k];
         osc.processarPedaco(k, inicio, fim, frequencia, mod, modAnterior);
         if (!osc.calado) tocou[k] = true;
       }
 
-      // 3) Ruído (mono), separado dos osciladores (pode ir para outro filtro). Com "1 ruído",
-      // só a nota mais recente toca: as outras somem em ~5 ms. One Shot: cai até sumir no
-      // tempo da Duração.
+      // 3) One Shot, separado dos osciladores (pode ir para outro filtro). Com "1 som", só a
+      // nota mais recente toca: as outras somem em ~5 ms. One Shot antigo (só ruídos): cai
+      // até sumir no tempo da Duração.
       const bool donaDoRuido = ajustesVoz[V_RUIDO_UNICO] == 0 || dona;
       const bool calouOneShot = oneShot && ruidoOneShot < 1e-5;
-      const double alvoRuido = ajustesVoz[V_RUIDO_LIGADO] != 0 && donaDoRuido && !calouOneShot
+      // (sem som escolhido, trocando de som ou um som que já chegou ao fim: silêncio)
+      const bool acabou = caminhoNovo && modoRuido != R_LOOP && cabeca.pos >= cabeca.fonte->tamanho;
+      const bool semSom = !cabeca.fonte || acabou || cabeca.fonte != amostraPedida();
+      const double alvoRuido = ajustesVoz[V_RUIDO_LIGADO] != 0 && donaDoRuido && !calouOneShot && !semSom
                                    ? limitar01(ajustesVoz[V_RUIDO_NIVEL] + mod[D_RUIDO])
                                    : 0;
-      if (alvoRuido > 0 || nivelRuido > 1e-5) {
+      if (nivelDireto) {
+        nivelRuido = alvoRuido; // nota nova: ataque inteiro (a entrada suave já evita o estalo)
+        nivelDireto = false;
+      }
+      if (acabou || !cabeca.fonte) nivelRuido = 0;
+      const bool temAntiga = fade > 0 && antiga.fonte;
+      if (cabeca.fonte && (alvoRuido > 0 || nivelRuido > 1e-5)) {
         temRuido = true;
         // Pitch modulado: 100% = a faixa toda do knob (48 semitons), sem degraus
         double pitch = ajustesVoz[V_RUIDO_PITCH];
         if (mod[D_RUIDO_PITCH] != 0) pitch = limitar(pitch + mod[D_RUIDO_PITCH] * 2 * PITCH_RUIDO_MAX, -PITCH_RUIDO_MAX, PITCH_RUIDO_MAX);
-        const double semitons = pitch + (ajustesVoz[V_RUIDO_TRACK] != 0 ? altura - NOTA_BASE_RUIDO : 0);
-        const double velocidade = semitons == 0 ? 1 : std::pow(2.0, semitons / 12);
-        const double duracaoBase = ajustesVoz[V_RUIDO_DURACAO];
-        double queda = std::exp(QUEDA_60DB / (duracaoBase * taxa));
-        if (oneShot && mod[D_RUIDO_DURACAO] != 0) {
-          // Duração modulada (na escala do knob: exponencial de 5 ms a 2 s)
-          const double posicao = std::log(duracaoBase / DURACAO_RUIDO_MIN) / LOG_FAIXA_DURACAO + mod[D_RUIDO_DURACAO];
-          const double duracao = DURACAO_RUIDO_MIN * std::exp(limitar01(posicao) * LOG_FAIXA_DURACAO);
-          queda = std::exp(QUEDA_60DB / (duracao * taxa));
-        }
-        double pos = ruidoPos;
-        for (int i = inicio; i < fim; i++) {
-          nivelRuido += (alvoRuido - nivelRuido) * s;
-          const int i0 = static_cast<int>(pos);
-          const int i1 = i0 + 1 == tamanhoTrecho ? 0 : i0 + 1;
-          const double amostra = trecho[i0] + (pos - i0) * (static_cast<double>(trecho[i1]) - trecho[i0]);
-          double nivel = nivelRuido;
-          if (oneShot) {
-            nivel *= ruidoOneShot;
-            ruidoOneShot *= queda;
+        const double semitons = pitch + (ajustesVoz[V_RUIDO_TRACK] != 0 ? altura - ajustesVoz[V_NOTA_BASE] : 0);
+        if (caminhoNovo) {
+          tocarAmostra(inicio, fim, alvoRuido, semitons, s);
+        } else {
+          const float* trecho = cabeca.fonte->dados;
+          const double velocidade = semitons == 0 ? 1 : std::pow(2.0, semitons / 12);
+          const double duracaoBase = ajustesVoz[V_RUIDO_DURACAO];
+          double queda = std::exp(QUEDA_60DB / (duracaoBase * taxa));
+          if (oneShot && mod[D_RUIDO_DURACAO] != 0) {
+            // Duração modulada (na escala do knob: exponencial de 5 ms a 2 s)
+            const double posicao = std::log(duracaoBase / DURACAO_RUIDO_MIN) / LOG_FAIXA_DURACAO + mod[D_RUIDO_DURACAO];
+            const double duracao = DURACAO_RUIDO_MIN * std::exp(limitar01(posicao) * LOG_FAIXA_DURACAO);
+            queda = std::exp(QUEDA_60DB / (duracao * taxa));
           }
-          ruidoBloco[i] = amostra * nivel;
-          pos += velocidade;
-          if (pos >= tamanhoTrecho) pos -= tamanhoTrecho;
+          double pos = cabeca.pos;
+          for (int i = inicio; i < fim; i++) {
+            nivelRuido += (alvoRuido - nivelRuido) * s;
+            const int i0 = static_cast<int>(pos);
+            const int i1 = i0 + 1 == tamanhoTrecho ? 0 : i0 + 1;
+            const double amostra = trecho[i0] + (pos - i0) * (static_cast<double>(trecho[i1]) - trecho[i0]);
+            double nivel = nivelRuido;
+            if (oneShot) {
+              nivel *= ruidoOneShot;
+              ruidoOneShot *= queda;
+            }
+            ruidoE[i] = ruidoD[i] = amostra * nivel;
+            pos += velocidade;
+            if (pos >= tamanhoTrecho) pos -= tamanhoTrecho;
+          }
+          cabeca.pos = pos;
+          cabeca.velocidade = velocidade;
+          // (um som gravado que soava nesta voz ainda está sumindo por baixo do ruído)
+          if (temAntiga) for (int i = inicio; i < fim && fade > 0; i++) somarAntiga(ruidoE[i], ruidoD[i]);
         }
-        ruidoPos = pos;
       } else {
         nivelRuido = 0;
+        // Só o som anterior, terminando de sumir
+        if (temAntiga) {
+          temRuido = true;
+          for (int i = inicio; i < fim && fade > 0; i++) somarAntiga(ruidoE[i], ruidoD[i]);
+        }
       }
 
       // 4) Filtros com Cutoff/Reso modulados: coeficientes próprios, em rampa suave
@@ -1526,11 +1790,17 @@ struct Voz {
       }
     }
     if (temRuido) {
-      Rota& rota = caixa(static_cast<int>(ajustesVoz[V_ROTA_RUIDO]), tamanho);
+      // Com Tail: nas rotas só dele (o volume delas é o envTail)
+      const int r = static_cast<int>(ajustesVoz[V_ROTA_RUIDO]);
+      Rota& rota = caixa(usaTail ? 4 + (r >= 0 && r < 4 ? r : 0) : r, tamanho);
       for (int i = 0; i < tamanho; i++) {
-        rota.somaE[i] += ruidoBloco[i];
-        rota.somaD[i] += ruidoBloco[i];
+        rota.somaE[i] += ruidoE[i];
+        rota.somaD[i] += ruidoD[i];
       }
+    } else if (usaTail && soTail) {
+      // O som acabou (ou foi desligado) e o ENV 1 também: a voz já pode descansar
+      envTail.nivel = 0;
+      envTail.estagio = PARADO;
     }
 
     // --- Filtros (estéreo) e envelope de volume ---
@@ -1547,14 +1817,16 @@ struct Voz {
     }
     if (!algumFiltro) {
       for (int i = 0; i < tamanho; i++) {
-        double e = 0, d = 0;
+        double e = 0, d = 0, te = 0, td = 0;
         for (int g = 0; g < qtdUsadas; g++) {
-          e += rotas[usadas[g]].somaE[i];
-          d += rotas[usadas[g]].somaD[i];
+          const Rota& rota = rotas[usadas[g]];
+          (usadas[g] < 4 ? e : te) += rota.somaE[i];
+          (usadas[g] < 4 ? d : td) += rota.somaD[i];
         }
         const double env = envelope.proximo();
-        saidaE[i] = e * env;
-        saidaD[i] = d * env;
+        const double volumeTail = usaTail ? envTail.proximo() : 0;
+        saidaE[i] = e * env + te * volumeTail;
+        saidaD[i] = d * env + td * volumeTail;
       }
       return;
     }
@@ -1562,7 +1834,7 @@ struct Voz {
     for (int i = 0; i < tamanho; i++) {
       const Coefs& k1 = c1.c[c1.variavel ? i : 0];
       const Coefs& k2 = c2.c[c2.variavel ? i : 0];
-      double e = 0, d = 0;
+      double e = 0, d = 0, te = 0, td = 0;
       for (int g = 0; g < qtdUsadas; g++) {
         Rota& rota = rotas[usadas[g]];
         double xe = rota.somaE[i];
@@ -1573,12 +1845,13 @@ struct Voz {
           xe = etapa.par[0].processar(xe, cf);
           xd = etapa.par[1].processar(xd, cf);
         }
-        e += xe;
-        d += xd;
+        (usadas[g] < 4 ? e : te) += xe;
+        (usadas[g] < 4 ? d : td) += xd;
       }
       const double env = envelope.proximo();
-      saidaE[i] = e * env;
-      saidaD[i] = d * env;
+      const double volumeTail = usaTail ? envTail.proximo() : 0;
+      saidaE[i] = e * env + te * volumeTail;
+      saidaD[i] = d * env + td * volumeTail;
     }
   }
 };
@@ -3001,7 +3274,7 @@ bool temInvalido(int tamanho) {
 // ================= Funções que o JavaScript chama =================
 
 // Versão do motor em C++ (sobe a cada etapa; o JavaScript mostra no console).
-EXPORTAR int versao() { return 10; }
+EXPORTAR int versao() { return 11; }
 
 static void efeitoZerar(int ef); // (mais abaixo)
 static void iniciarF4();         // (no fim)
@@ -3025,14 +3298,18 @@ EXPORTAR int iniciar(double taxaAmostragem, int destinos) {
   tanhDesvioSat = std::tanh(0.25);
   tanhDesvioDist = std::tanh(0.3);
   prepararMeiaBanda();
-  // Os 3 trechos de ruído (4 s cada), montados uma vez
+  // Os 4 trechos de ruído (4 s cada), montados uma vez
   tamanhoTrecho = static_cast<int>(arredondar(SEGUNDOS_TRECHO * taxa));
-  for (int t = 0; t < 3; t++) {
+  for (int t = 0; t < N_RUIDOS; t++) {
     std::free(trechosRuido[t]);
     trechosRuido[t] = static_cast<float*>(std::malloc(sizeof(float) * tamanhoTrecho));
     if (!trechosRuido[t]) return 0;
     montarTrecho(t, trechosRuido[t], tamanhoTrecho);
+    Amostra& a = ruidosInternos[t];
+    a = { 1, tamanhoTrecho, 1, taxa, trechosRuido[t], {} };
+    a.niveis[0][0] = a.niveis[0][1] = trechosRuido[t];
   }
+  ajustesVoz[V_NOTA_BASE] = 60;
   for (auto& voz : osciladores)
     for (auto& osc : voz) osc.zerar();
   for (auto& v : vozes) v.zerar();
@@ -3092,6 +3369,52 @@ EXPORTAR void apagarTabela(Tabela* t) {
   if (!t) return;
   std::free(t->dados);
   std::free(t);
+}
+
+// Sons do One Shot: pede espaço para um som (o JS copia cada nível/canal para dentro, ver
+// dsp/amostras.js). Devolve o endereço (nulo = não deu).
+EXPORTAR Amostra* criarAmostra(int canais, int tamanho, int qtdNiveis, double taxaOriginal) {
+  if (canais < 1 || canais > 2 || tamanho < 2 || tamanho > MAX_TAMANHO_AMOSTRA) return nullptr;
+  if (qtdNiveis < 1 || qtdNiveis > MAX_NIVEIS_AMOSTRA || !(taxaOriginal >= 1000 && taxaOriginal <= 768000)) return nullptr;
+  Amostra* a = static_cast<Amostra*>(std::malloc(sizeof(Amostra)));
+  if (!a) return nullptr;
+  *a = { canais, tamanho, qtdNiveis, taxaOriginal, nullptr, {} };
+  size_t total = 0;
+  for (int n = 0; n < qtdNiveis; n++) total += static_cast<size_t>(a->tamanhoNivel(n)) * canais;
+  a->dados = static_cast<float*>(std::malloc(sizeof(float) * total));
+  if (!a->dados) {
+    std::free(a);
+    return nullptr;
+  }
+  float* p = a->dados;
+  for (int n = 0; n < qtdNiveis; n++) {
+    for (int c = 0; c < canais; c++, p += a->tamanhoNivel(n)) a->niveis[n][c] = p;
+    if (canais == 1) a->niveis[n][1] = a->niveis[n][0];
+  }
+  return a;
+}
+EXPORTAR float* amostraDados(Amostra* a, int nivel, int canal) { return a->niveis[nivel][canal]; }
+// Apaga um som (nunca o escolhido na mesa). Se uma nota ainda toca ele, não apaga e devolve 0
+// (o JS tenta de novo depois).
+EXPORTAR int apagarAmostra(Amostra* a) {
+  if (!a) return 1;
+  if (ajustesVoz[V_AMOSTRA] == static_cast<double>(reinterpret_cast<uintptr_t>(a))) return 0;
+  for (const Voz& voz : vozes) {
+    if (voz.ativa() && (voz.cabeca.fonte == a || voz.antiga.fonte == a)) return 0;
+  }
+  for (Voz& voz : vozes) { // (vozes em silêncio não podem ficar apontando para ele)
+    if (voz.cabeca.fonte == a) {
+      voz.cabeca.fonte = nullptr;
+      voz.nivelRuido = 0;
+    }
+    if (voz.antiga.fonte == a) {
+      voz.antiga.fonte = nullptr;
+      voz.fade = 0;
+    }
+  }
+  std::free(a->dados);
+  std::free(a);
+  return 1;
 }
 
 // Voz v: estado de nota nova (como criar a voz de novo): osciladores, envelopes, modulação,
@@ -3187,14 +3510,22 @@ static void somarEfeitos(int ultima) {
 static void iniciarNota(int v, double nota, double glideDe, double glideTempo, bool doSilencio, bool recomecar,
                         int retrig, double s0, double s1, double s2) {
   Voz& voz = vozes[v];
+  // "doSilencio" = o ENV 1 estava parado (osciladores mudos). Com Tail, o One Shot da nota
+  // anterior ainda pode estar soando: aí as rotas dele e a modulação seguem de onde estão.
+  const bool tudoParado = !voz.ativa();
   if (doSilencio) {
-    for (Rota& rota : voz.rotas)
+    for (int r = 0; r < (tudoParado ? 8 : 4); r++) {
+      Rota& rota = voz.rotas[r];
       for (int e = 0; e < rota.qtdEtapas; e++)
         for (Filtro& f : rota.etapas[e].par) f.reiniciar();
+    }
     for (int c = 0; c < MAX_UNISON; c++) voz.fases[c] = fasesSorteadas[c];
     voz.fasesPendentes = true;
+  }
+  if (tudoParado) {
     voz.modNova = true;
     for (auto& f : voz.filtrosMod) f.novo = true;
+    voz.ruidoDoZero = true;
   }
   if (glideTempo > 0 && glideDe != nota) {
     voz.altura = glideDe;
@@ -3206,7 +3537,14 @@ static void iniciarNota(int v, double nota, double glideDe, double glideTempo, b
   voz.alturaAlvo = nota;
   voz.frequencia = notaParaFrequencia(voz.altura);
   if (!recomecar) return;
+  // Tail: vale para a nota inteira, decidido agora. Ligou com a voz soando: a soltura própria
+  // parte do volume atual. (Desligou com o One Shot ainda soando: continua até ele acabar.)
+  const bool querTail = ajustesVoz[V_TAIL] > 0 && ajustesVoz[V_RUIDO_LIGADO] != 0;
+  if (querTail && !voz.usaTail) voz.envTail = voz.envs[0];
+  if (querTail) voz.usaTail = true;
+  else if (!voz.envTail.ativo()) voz.usaTail = false;
   for (auto& e : voz.envs) e.disparar();
+  if (voz.usaTail) voz.envTail.disparar();
   const double sorteios[N_LFO] = { s0, s1, s2 };
   for (int l = 0; l < N_LFO; l++) {
     if (retrig & (1 << l)) {
@@ -3427,7 +3765,7 @@ constexpr int MAX_PRESAS = 128;
 double notasPresas[MAX_PRESAS]; // (Mono) notas seguradas, na ordem em que foram tocadas
 int qtdPresas = 0;
 
-inline bool envelopeAtivo(int v) { return vozes[v].envs[0].ativo(); }
+inline bool envelopeAtivo(int v) { return vozes[v].ativa(); } // (ENV 1 ou o Tail do One Shot)
 // Está fazendo som (ou prestes a fazer)?
 inline bool vozAtiva(int v) { return envelopeAtivo(v) || gerente[v].temPendente; }
 
@@ -3588,7 +3926,7 @@ int pelaSeq[128];
 // Os sorteios, na mesma ordem de sempre: pontos de início das cópias de unison (vindo do
 // silêncio) e o valor inicial do S&H dos LFOs em modo Retrig.
 static void iniciarVoz(int v, double nota, int idade, bool recomecar, Glide glide) {
-  const bool doSilencio = !envelopeAtivo(v);
+  const bool doSilencio = !vozes[v].envs[0].ativo(); // (os osciladores)
   if (doSilencio) {
     for (int c = 0; c < MAX_UNISON; c++) fasesSorteadas[c] = sortearNota();
   }
@@ -3616,6 +3954,7 @@ static void iniciarVoz(int v, double nota, int idade, bool recomecar, Glide glid
 static void soltarVoz(int v) {
   gerente[v].segurada = false;
   for (auto& e : vozes[v].envs) e.soltar();
+  vozes[v].envTail.soltar();
 }
 
 // Voz roubada: some em ~4 ms e depois toca a nota nova
@@ -3627,6 +3966,7 @@ static void roubarVoz(int v, double nota, int idade, Glide glide) {
   g.pendenteIdade = idade;
   g.pendenteGlide = glide;
   vozes[v].envs[0].silenciarRapido();
+  vozes[v].envTail.silenciarRapido();
 }
 
 static void soltarTudo() {
@@ -3683,7 +4023,7 @@ static void notaOnPoly(double nota) {
       continue;
     }
     const EstadoVoz& e = gerente[escolhida];
-    if (!g.segurada && (e.segurada || vozes[v].envs[0].nivel < vozes[escolhida].envs[0].nivel)) escolhida = v;
+    if (!g.segurada && (e.segurada || vozes[v].nivelVolume() < vozes[escolhida].nivelVolume())) escolhida = v;
     else if (g.segurada && e.segurada && g.idade < e.idade) escolhida = v;
   }
   if (escolhida < 0) {
@@ -3698,7 +4038,7 @@ static void notaOnPoly(double nota) {
   }
   dona = escolhida;
   // Já quase muda? Começa direto. Senão, some rápido e depois toca.
-  if (vozes[escolhida].envs[0].nivel < 0.001) iniciarVoz(escolhida, nota, idade, true, glide);
+  if (vozes[escolhida].nivelVolume() < 0.001) iniciarVoz(escolhida, nota, idade, true, glide);
   else roubarVoz(escolhida, nota, idade, glide);
 }
 
@@ -3771,7 +4111,9 @@ static void trocarSemEstalo(bool algumaAtiva) {
     }
     bool silencio = true;
     for (int v = 0; v < TOTAL_VOZES; v++) {
-      if (vozAtiva(v) && osciladores[v][k].nivel > 0.001) silencio = false;
+      // (só com o Tail soando os osciladores estão mudos: não segura a troca)
+      const bool oscSoando = vozes[v].envs[0].ativo() || gerente[v].temPendente;
+      if (oscSoando && osciladores[v][k].nivel > 0.001) silencio = false;
     }
     if (!algumaAtiva || silencio) {
       if (tabela != 0) a[C_TABELA] = tabela;
@@ -3791,11 +4133,11 @@ static void processarVoz(int v, int tamanho) {
     iniciarVoz(v, g.pendenteNota, g.pendenteIdade, true, g.pendenteGlide);
   }
   if (!envelopeAtivo(v)) return;
-  // Nota nova (com ataque): o ruído recomeça. One Shot = do início do trecho (todo ataque
-  // igual); Loop = de um ponto sorteado (cada nota com um ruído diferente).
+  // Nota nova (com ataque): o One Shot recomeça. Ruído em Loop = de um ponto sorteado (cada
+  // nota com um ruído diferente); o resto, sempre do mesmo ponto (todo ataque igual).
   double sorteioRuido = -1;
   if (g.ruidoNovo) {
-    sorteioRuido = ajustesVoz[V_RUIDO_ONESHOT] != 0 ? 0 : sortearNota();
+    sorteioRuido = static_cast<int>(ajustesVoz[V_RUIDO_MODO]) != R_LOOP ? 0 : sortearNota();
     g.ruidoNovo = false;
   }
   Voz& voz = vozes[v];
