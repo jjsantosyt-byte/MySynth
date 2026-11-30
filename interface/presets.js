@@ -48,7 +48,8 @@ function gravarGuardados(lista) {
 //   categorias: ordem das categorias
 //   obterSom(): devolve o som atual (para salvar)
 //   aplicarSom(som): carrega um som
-//   extrasExportar(presets): coisas que vão junto no arquivo (ex.: { wavetables: [...] })
+//   extrasExportar(presets): coisas que vão junto no arquivo; devolve (Promise)
+//            { extras: { wavetables, sons }, faltando: quantos sons não puderam ir }
 //   receberExtras(dados): lê essas coisas ao importar; devolve { resumo, ajustarSom(som) }
 export function criarPresets({ lugar, fabrica, categorias, obterSom, aplicarSom, extrasExportar, receberExtras }) {
   let guardados = lerGuardados();
@@ -163,11 +164,11 @@ export function criarPresets({ lugar, fabrica, categorias, obterSom, aplicarSom,
         });
         linha.appendChild(item);
         // ⤓ = exportar só este preset (qualquer um, inclusive os de fábrica)
-        const exportar = botaoComIcone(criar('button', 'presets-apagar presets-exportar'), 'baixar');
-        exportar.setAttribute('aria-label', `Exportar ${preset.nome}`);
-        exportar.title = 'Exportar só este preset (.synth)';
-        exportar.addEventListener('click', () => exportarUm(preset));
-        linha.appendChild(exportar);
+        const botaoUm = botaoComIcone(criar('button', 'presets-apagar presets-exportar'), 'baixar');
+        botaoUm.setAttribute('aria-label', `Exportar ${preset.nome}`);
+        botaoUm.title = 'Exportar só este preset (.synth)';
+        botaoUm.addEventListener('click', () => exportarUm(preset));
+        linha.appendChild(botaoUm);
         if (!preset.fabrica) {
           const apagar = botaoComIcone(criar('button', 'presets-apagar'), 'lixeira');
           apagar.setAttribute('aria-label', `Apagar ${preset.nome}`);
@@ -202,12 +203,22 @@ export function criarPresets({ lugar, fabrica, categorias, obterSom, aplicarSom,
     montarLista();
   }
 
-  // Baixa um arquivo .synth com estes presets (e as wavetables importadas que eles usam).
+  // Exporta estes presets e mostra o recado ("feito" + o que foi junto no arquivo).
+  async function exportar(nomeArquivo, lista, feito) {
+    try {
+      janelaLista.avisar(feito + (await baixarSynth(nomeArquivo, lista)));
+    } catch (erro) {
+      console.error(erro);
+      janelaLista.avisar('Não consegui exportar.');
+    }
+  }
+
+  // Baixa um arquivo .synth com estes presets (e as wavetables e sons importados que eles usam).
   // Por dentro é texto no formato JSON; o tipo "genérico" evita o navegador trocar a extensão.
-  // Devolve quantas wavetables foram junto.
-  function baixarSynth(nomeArquivo, lista) {
+  // Devolve o fim do recado: o que foi junto.
+  async function baixarSynth(nomeArquivo, lista) {
     const presetsLimpos = lista.map(({ nome, categoria, som }) => ({ nome, categoria, som }));
-    const extras = extrasExportar?.(presetsLimpos) || {};
+    const { extras, faltando } = await extrasExportar(presetsLimpos);
     const conteudo = JSON.stringify({ app: 'MySynth', versao: 2, presets: presetsLimpos, ...extras });
     const endereco = URL.createObjectURL(new Blob([conteudo], { type: 'application/octet-stream' }));
     const link = criar('a');
@@ -217,16 +228,19 @@ export function criarPresets({ lugar, fabrica, categorias, obterSom, aplicarSom,
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(endereco), 5000);
-    return extras.wavetables?.length || 0;
+    const junto = [];
+    if (extras.wavetables) junto.push(`${extras.wavetables.length} wavetable(s) importada(s)`);
+    if (extras.sons) junto.push(`${extras.sons.length} som(ns) importado(s)`);
+    return (
+      (junto.length ? ` (com ${junto.join(' e ')}).` : '.') +
+      (faltando ? ` Atenção: faltou(aram) ${faltando} som(ns) que não está(ão) neste aparelho.` : '')
+    );
   }
-
-  const textoWavetables = (qtd) => (qtd ? ` (com ${qtd} wavetable(s) importada(s))` : '');
 
   // Exportar UM preset: arquivo com o nome dele (tira caracteres que arquivos não aceitam)
   function exportarUm(preset) {
     const nomeArquivo = (preset.nome.replace(/[\\/:*?"<>|]/g, '').trim() || 'preset') + '.synth';
-    const qtd = baixarSynth(nomeArquivo, [preset]);
-    janelaLista.avisar(`"${preset.nome}" exportado${textoWavetables(qtd)}.`);
+    exportar(nomeArquivo, [preset], `"${preset.nome}" exportado`);
   }
 
   // Exportar todos os seus presets num arquivo só
@@ -235,8 +249,7 @@ export function criarPresets({ lugar, fabrica, categorias, obterSom, aplicarSom,
       janelaLista.avisar('Você ainda não salvou nenhum preset.');
       return;
     }
-    const qtd = baixarSynth('mysynth-presets.synth', guardados);
-    janelaLista.avisar(`${guardados.length} preset(s) exportado(s)${textoWavetables(qtd)}.`);
+    exportar('mysynth-presets.synth', guardados, `${guardados.length} preset(s) exportado(s)`);
   });
 
   // Importar: lê um arquivo exportado (nomes repetidos ganham um número)
@@ -251,7 +264,7 @@ export function criarPresets({ lugar, fabrica, categorias, obterSom, aplicarSom,
         (p) => p && typeof p.nome === 'string' && p.som && typeof p.som === 'object'
       );
       if (recebidos.length === 0) throw new Error('sem presets');
-      // Wavetables que vieram junto (podem mudar de nome se já existir outra igual no aparelho)
+      // Wavetables e sons que vieram junto (podem mudar de nome se já existir outra igual no aparelho)
       const { resumo = '', ajustarSom = (som) => som } = (await receberExtras?.(dados)) || {};
       const novos = [...guardados];
       const nomeLivre = (nome) => {

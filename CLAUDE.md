@@ -481,7 +481,7 @@ Pitch, Início, Tail, Loop, Track, Nota base, "1 som" (desligado nos sons gravad
     notaBase }), `notaDoNome` ("Piano C4.wav" → 60; a última nota do nome), `lerArquivo`
     (decodeAudioData num OfflineAudioContext: .wav, .mp3...; máx. 60 MB e 20 s, cortado com fade de
     50 ms; lados iguais = mono; volume igualado: pico 0,9) e a janela (Fábrica, Meus, Importar som).
-    Escolher/importar na janela LIGA o One Shot. Importados SÓ na memória (somem ao fechar: O3).
+    Escolher/importar na janela LIGA o One Shot. (Guardar os importados: O3.)
   - `escolherSom` (principal.js): de ruído para gravado → umavez, Track, "1 som" Off, Tail 0,3 s,
     Início/Pitch 0; ao contrário → loop, sem Track, "1 som" On, Tail 0, Base C4; dentro do mesmo
     grupo fica tudo (só a Base é a de cada gravação). Apagar o som em uso = White desligado. Som que
@@ -495,8 +495,29 @@ Pitch, Início, Tail, Loop, Track, Nota base, "1 som" (desligado nos sons gravad
     852×340, 393×760, 1280×800 e inglês + Básico em 640 (nome longo termina em "…").
     FALTA: ouvir no celular e importar no iPhone/Android.
   - Nos testes com som: ligar um medidor no lugar do alto-falante e soltar as notas; fechar a aba no fim.
-- O3 (PRÓXIMA): guardar os importados no aparelho, ir junto no .synth, pasta `samples/` com os sons
-  que o dono vai gravar (pôr no sw.js e no app-android/preparar.sh); tirar o aviso "some ao fechar".
+- O3 (30/11/2026, FEITA, em teste; motor continua 11). One Shot completo, menos os sons do dono.
+  - Guardar: `interface/armazem-sons.js`, banco PRÓPRIO 'mysynth-sons' (gavetas `lista` e `audio`).
+    NÃO subir a versão do banco 'mysynth': as cópias Webaudio/ e Web-F3b/ (mesmo site) deixariam de
+    abrir as wavetables. O código comum ficou em `interface/armazem.js` (`criarArmario`) e o base64 em
+    `interface/texto-binario.js` (usados também pelas wavetables). Áudio em 16 bits com dither
+    (20 s estéreo ≈ 4 MB).
+  - Memória: o catálogo só tem nome/nota; o áudio é lido na hora de usar (`lerSom`). `enviarSom` é
+    assíncrono: depois de ler, confere se ainda é o som escolhido (`falta()`). `som.canais` só existe
+    enquanto o som não foi guardado (sem espaço = funciona até fechar, com aviso).
+  - .synth: `sons: [{ nome, taxa, notaBase, canais: [base64 Int16] }]` só dos importados usados
+    (`sonsDosPresets`/`receberSons`): igual não duplica; diferente = "Nome (2)" e o preset é ajustado;
+    som inválido é ignorado. Faltando no aparelho: exporta sem ele e avisa. Um som de 20 s estéreo
+    ≈ 5 MB no arquivo. `extrasExportar` agora devolve Promise de `{ extras, faltando }`.
+  - Fábrica: `samples/lista.json` (VAZIA até o dono mandar os sons; ver `samples/LEIA-ME.txt`), id
+    'som:fabrica/Nome' (não vão no .synth; o nome dos importados troca "/" por "-"). Som novo:
+    aumentar `VERSAO_SONS` no sw.js. preparar.sh copia samples/. Sons DENTRO de um .synth das pastas
+    presets/ NÃO são lidos: pôr o som em samples/ e trocar o `ruidoTipo` do preset.
+  - Medido no app (mudo): som de fábrica de teste (tirado depois; ficou na cópia sem internet),
+    arquivo que falta, importar → salvar → recarregar → tocar, trocas rápidas (só o certo vai ao
+    motor), exportar, importar igual/diferente/estragado, apagar e trazer de volta pelo .synth,
+    "sem espaço" simulado, textos em inglês; wavetable guardada/exportada/importada depois da
+    arrumação. 852×340 e 800×360 conferidos por imagem. FALTA: ouvir e importar no celular, abrir
+    sem internet de verdade, .mp3 e rodar o preparar.sh.
 
 **REVISÃO DA TELA DEITADO 800×360 / 640×360 (29/09/2026, R1–R7 aprovados pelo dono, em teste).**
 Bloco "CELULAR DEITADO ESTREITO" no fim do estilo.css: "médio" = deitado até 840 px de largura;
@@ -1100,7 +1121,8 @@ Medido (serra, LP24 +12 st): 4º harmônico vs 1º = -36,3 dB em C3 e em C5 (Tra
 - `interface/medidor.js` — medidor de desempenho (caixinha no canto; liga nas Configurações)
 - `interface/sons.js` — sons do One Shot: ruídos, importados, leitura dos arquivos e a lista
 - `interface/wavetables.js` — lista de wavetables e botão Importar .wav
-- `interface/armazem-wavetables.js` — guarda as wavetables importadas no aparelho (IndexedDB)
+- `interface/armazem.js` — "armário" do aparelho (IndexedDB); `armazem-wavetables.js` e `armazem-sons.js` guardam nele
+- `samples/` — sons gravados que vêm com o app (One Shot) + `lista.json`
 - `importar-wav.js` — lê arquivos .wav e divide em ciclos (frames)
 - `presets/` — presets que vêm com o app, como arquivos .synth (formato do Exportar):
   `presets/fabrica/` (de fábrica), `presets/usuario/` (seus, trazidos para o projeto) e

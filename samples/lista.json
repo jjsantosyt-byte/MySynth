@@ -1,0 +1,4 @@
+{
+  "comentario": "Índice dos sons gravados que vêm com o app (One Shot). Cada som: { \"arquivo\": \"Piano C4.wav\", \"nome\": \"Piano\" }. A nota base vem do nome do arquivo (ou de \"notaBase\": 60 = C4). Não mudar o \"nome\" depois de publicar: os presets guardam ele.",
+  "sons": []
+}

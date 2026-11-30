@@ -23,7 +23,7 @@ echo "== 1. Copiando o app para www/"
 rm -rf www
 mkdir -p www
 for item in index.html estilo.css principal.js processador-synth.js visualizacao.js wavetable.js \
-  importar-wav.js manifest.json privacidade.html dsp interface presets icones; do
+  importar-wav.js manifest.json privacidade.html dsp interface presets samples icones; do
   cp -R "$RAIZ/$item" www/
 done
 mkdir -p www/motor

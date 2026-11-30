@@ -266,6 +266,7 @@ const TEXTOS = new Map(
     'Não consegui salvar: o navegador não deixou gravar neste aparelho.': "Couldn't save: the browser didn't allow saving on this device.",
     'Não consegui apagar: o navegador não deixou gravar.': "Couldn't delete: the browser didn't allow saving.",
     'Você ainda não salvou nenhum preset.': "You haven't saved any presets yet.",
+    'Não consegui exportar.': "Couldn't export.",
     'Não consegui guardar: o navegador não deixou gravar.': "Couldn't save: the browser didn't allow it.",
     'Esse arquivo não parece ser de presets do MySynth.': "This file doesn't look like MySynth presets.",
 
@@ -300,13 +301,14 @@ const MODELOS = [
   [/^"(.+)" apagado\.$/, (m) => `"${m[1]}" deleted.`],
   [/^O som "(.+)" não está neste aparelho: o One Shot fica em silêncio\.$/, (m) => `The sound "${m[1]}" isn't on this device: One Shot stays silent.`],
   [
-    /^"(.+)" (substituído|importado)\. Nota base: (\S+?)( \(não achei a nota no nome; ajuste em Base\))?\.( Usei só os primeiros (\d+) s\.)? Por enquanto, ele some ao fechar o app\.$/,
+    /^"(.+)" (substituído|importado)\. Nota base: (\S+?)( \(não achei a nota no nome; ajuste em Base\))?\.( Usei só os primeiros (\d+) s\.)?( Atenção: não consegui guardar no aparelho, ele some ao fechar o app\.)?$/,
     (m) =>
       `"${m[1]}" ${m[2] === 'substituído' ? 'replaced' : 'imported'}. Base note: ${m[3]}` +
       (m[4] ? ' (no note found in the name; adjust it in Base).' : '.') +
       (m[5] ? ` Only the first ${m[6]} s were used.` : '') +
-      ' For now, it disappears when you close the app.',
+      (m[7] ? " Warning: couldn't save it on this device; it will disappear when you close the app." : ''),
   ],
+  [/^Não consegui abrir o som "(.+)"\.$/, (m) => `Couldn't open the sound "${m[1]}".`],
   [/^Exportar (.+)$/, (m) => `Export ${m[1]}`],
   [/^Apagar (.+)$/, (m) => `Delete ${m[1]}`],
   [/^Oscilador ([ABC]): mostrar Pan, Blend, Phase e Rand$/, (m) => `Oscillator ${m[1]}: show Pan, Blend, Phase and Rand`],
@@ -325,9 +327,9 @@ const MODELOS = [
     (m) => `Soft clipper holding peaks ~${m[1]} dB above the maximum (the sound may get dirtier). If you don't want that, lower the Volume or the oscillator Level.`,
   ],
   [/^Não consegui ligar o som: (.*)$/, (m) => `Couldn't start the sound: ${m[1]}`],
-  [/^"(.+)" exportado(.*)\.$/, (m) => `"${m[1]}" exported${extrasWavetables(m[2])}.`],
-  [/^(\d+) preset\(s\) exportado\(s\)(.*)\.$/, (m) => `${m[1]} preset(s) exported${extrasWavetables(m[2])}.`],
-  [/^(\d+) preset\(s\) importado\(s\)(.*)\.$/, (m) => `${m[1]} preset(s) imported${extrasWavetables(m[2])}.`],
+  [/^"(.+)" exportado(.*)\.$/, (m) => `"${m[1]}" exported${extrasDoArquivo(m[2])}.`],
+  [/^(\d+) preset\(s\) exportado\(s\)(.*)\.$/, (m) => `${m[1]} preset(s) exported${extrasDoArquivo(m[2])}.`],
+  [/^(\d+) preset\(s\) importado\(s\)(.*)\.$/, (m) => `${m[1]} preset(s) imported${extrasDoArquivo(m[2])}.`],
   [/^Já existe um preset seu chamado "(.+)": ele será substituído\.$/, (m) => `You already have a preset called "${m[1]}": it will be replaced.`],
   [/^"(.+)" apagada\.$/, (m) => `"${m[1]}" deleted.`],
   [
@@ -344,10 +346,16 @@ const MODELOS = [
 ];
 
 // Pedaços opcionais das mensagens de presets
-function extrasWavetables(texto) {
+function extrasDoArquivo(texto) {
   return texto
-    .replace(/ \(com (\d+) wavetable\(s\) importada\(s\)\)/, ' (with $1 imported wavetable(s))')
-    .replace(/ e (\d+) wavetable\(s\) nova\(s\)/, ' and $1 new wavetable(s)');
+    .replace(/^ \(com /, ' (with ')
+    .replace(/ e (?=\d)/g, ' and ')
+    .replace(/(\d+) wavetable\(s\) importada\(s\)/, '$1 imported wavetable(s)')
+    .replace(/(\d+) som\(ns\) importado\(s\)/, '$1 imported sound(s)')
+    .replace(/(\d+) wavetable\(s\) nova\(s\)/, '$1 new wavetable(s)')
+    .replace(/(\d+) som\(ns\) novo\(s\)/, '$1 new sound(s)')
+    .replace(/(\d+) não coube\(ram\) no aparelho: some\(m\) ao fechar o app/, "$1 didn't fit on this device: gone when you close the app")
+    .replace(/Atenção: faltou\(aram\) (\d+) som\(ns\) que não está\(ão\) neste aparelho/, "Warning: $1 sound(s) not on this device were left out");
 }
 
 // Traduz um texto inteiro (sem os espaços das pontas). Devolve o próprio texto se não souber.

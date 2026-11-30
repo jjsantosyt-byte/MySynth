@@ -33,7 +33,18 @@ import {
   MOD_EFEITOS, NOTA_MINIMA_TRACK, NOTA_MAXIMA_TRACK, TIPOS_DISTORCAO, TIPOS_SATURACAO, tempoDoTamanho,
 } from './dsp/efeitos/modulaveis.js';
 import { montarAmostra } from './dsp/amostras.js';
-import { criarListaSons, listaSons, buscarSom, ehGravado, nomeDoSom, nomeDaNota } from './interface/sons.js';
+import {
+  criarListaSons,
+  carregarSons,
+  lerSom,
+  sonsDosPresets,
+  receberSons,
+  listaSons,
+  buscarSom,
+  ehGravado,
+  nomeDoSom,
+  nomeDaNota,
+} from './interface/sons.js';
 import { criarPresets } from './interface/presets.js';
 import {
   criarListaWavetables,
@@ -569,17 +580,28 @@ function enviarOpcao(nome) {
 // vez, e os que saíram de uso são esquecidos (memória do celular).
 const sonsNoMotor = new Map();
 
-function enviarSom(id) {
-  if (!estado.synth) return;
-  const som = buscarSom(id);
-  if (ehGravado(id) && som && sonsNoMotor.get(id) !== som) {
-    const amostra = montarAmostra(id, som.canais, som.taxa);
-    amostra.niveis[0] = som.canais.map((canal) => canal.slice()); // (a tela fica com o original)
-    // Entrega sem copiar de novo (transferência)
-    estado.synth.port.postMessage({ tipo: 'amostra', amostra }, amostra.niveis.flat().map((c) => c.buffer));
-    sonsNoMotor.set(id, som);
-  }
+// O áudio é lido nesta hora (do aparelho ou da pasta samples/): leva um instante, e o One Shot
+// fica em silêncio até ele chegar.
+async function enviarSom(id) {
+  const { synth } = estado;
+  if (!synth) return;
   limparSonsDoMotor(id);
+  const som = buscarSom(id);
+  if (!ehGravado(id) || !som) return;
+  // Ainda falta este som? (enquanto o áudio era lido, podem ter escolhido outro ou apagado este)
+  const falta = () => estado.opcoes.ruidoTipo === id && buscarSom(id) === som && sonsNoMotor.get(id) !== som;
+  if (!falta()) return;
+  try {
+    const { canais, taxa } = await lerSom(som);
+    if (!falta()) return;
+    const amostra = montarAmostra(id, canais, taxa);
+    // Entrega sem copiar (transferência)
+    synth.port.postMessage({ tipo: 'amostra', amostra }, amostra.niveis.flat().map((c) => c.buffer));
+    sonsNoMotor.set(id, som);
+  } catch (erro) {
+    console.warn('Não consegui abrir o som:', erro);
+    if (falta()) mostrarRecado(`Não consegui abrir o som "${som.nome}".`, 6);
+  }
 }
 
 function limparSonsDoMotor(emUso = estado.opcoes.ruidoTipo) {
@@ -728,6 +750,7 @@ const janelaWavetables = criarListaWavetables({
 
 // As importadas guardadas no aparelho entram no catálogo (leva alguns milissegundos).
 const wavetablesGuardadasProntas = carregarWavetablesGuardadas();
+const sonsProntos = carregarSons(); // (sons do One Shot: só a lista, sem o áudio)
 
 // Para o desenho do FM: afinação de um oscilador em semitons (sem a modulação)...
 function afinacaoTela(osc) {
@@ -2223,9 +2246,9 @@ montarTeclado();
 // ---------- Presets (barra de cima) ----------
 // Criado por último: tudo que foi feito até aqui (montar a tela) não conta como "mexeu no som".
 // Os presets que vêm com o app são arquivos .synth nas pastas presets/fabrica e presets/usuario.
-// Espera as wavetables guardadas no aparelho entrarem antes (um preset do projeto pode usar uma).
+// Espera as wavetables e os sons guardados no aparelho entrarem antes (um preset pode usar um).
 avancarCarregamento('Lendo suas wavetables…', 0.45);
-await wavetablesGuardadasProntas;
+await Promise.all([wavetablesGuardadasProntas, sonsProntos]);
 avancarCarregamento('Carregando presets…', 0.7);
 const doProjeto = await carregarPresetsDoProjeto(receberWavetables);
 if (doProjeto.erros.length > 0) {
@@ -2241,21 +2264,27 @@ const presets = criarPresets({
     aplicarSom(som);
     historico?.registrar();
   },
-  // Wavetables importadas usadas pelos presets vão junto no arquivo .synth
-  extrasExportar: (lista) => {
+  // Wavetables e sons importados usados pelos presets vão junto no arquivo .synth
+  extrasExportar: async (lista) => {
     const wavetables = wavetablesDosPresets(lista);
-    return wavetables.length ? { wavetables } : {};
+    const { sons, faltando } = await sonsDosPresets(lista);
+    return { extras: { ...(wavetables.length && { wavetables }), ...(sons.length && { sons }) }, faltando };
   },
   receberExtras: async (dados) => {
     const { novas, trocas } = await receberWavetables(dados.wavetables);
+    const sons = await receberSons(dados.sons);
     return {
-      resumo: novas ? ` e ${novas} wavetable(s) nova(s)` : '',
-      // Preset que usava uma wavetable renomeada ("Nome (2)") passa a usar o nome novo
-      // (em qualquer um dos 3 osciladores)
+      resumo:
+        (novas ? ` e ${novas} wavetable(s) nova(s)` : '') +
+        (sons.novos ? ` e ${sons.novos} som(ns) novo(s)` : '') +
+        (sons.semGuardar ? ` (${sons.semGuardar} não coube(ram) no aparelho: some(m) ao fechar o app)` : ''),
+      // Preset que usava uma wavetable ou um som renomeado ("Nome (2)") passa a usar o nome novo
+      // (a wavetable, em qualquer um dos 3 osciladores)
       ajustarSom: (som) => {
         if (!som?.opcoes) return som;
         const opcoes = { ...som.opcoes };
         for (const { nomes } of OSCILADORES) if (trocas[opcoes[nomes.wavetable]]) opcoes[nomes.wavetable] = trocas[opcoes[nomes.wavetable]];
+        if (sons.trocas[opcoes.ruidoTipo]) opcoes.ruidoTipo = sons.trocas[opcoes.ruidoTipo];
         return { ...som, opcoes };
       },
     };

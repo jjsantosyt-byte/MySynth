@@ -17,6 +17,7 @@ import {
 } from '../wavetable.js';
 import { lerWav, dividirEmCiclos, ErroWav } from '../importar-wav.js';
 import { listarGuardadas, guardarWavetable, apagarWavetable, empacotar, desempacotar } from './armazem-wavetables.js';
+import { paraTexto, deTexto } from './texto-binario.js';
 
 const TAMANHO_MAXIMO_NOME = 40;
 
@@ -30,22 +31,6 @@ export async function carregarWavetablesGuardadas() {
 }
 
 // ---------- Levar junto no arquivo .synth (exportar/importar presets) ----------
-
-// Onda (Float32) → texto (base64), para caber no arquivo .synth (que é texto JSON).
-// Os bytes ficam na ordem "little-endian", a de todos os celulares e computadores atuais.
-function ondaParaTexto(amostras) {
-  const bytes = new Uint8Array(amostras.buffer, amostras.byteOffset, amostras.byteLength);
-  let texto = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) texto += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(texto);
-}
-
-function textoParaOnda(texto) {
-  const binario = atob(texto);
-  const bytes = new Uint8Array(binario.length - (binario.length % 4));
-  for (let i = 0; i < bytes.length; i++) bytes[i] = binario.charCodeAt(i);
-  return new Float32Array(bytes.buffer);
-}
 
 function mesmosCiclos(a, b) {
   if (a.length !== b.length) return false;
@@ -63,7 +48,7 @@ export function wavetablesDosPresets(presets) {
   );
   return IMPORTADAS.filter((w) => usadas.has(w.id)).map((w) => {
     const { nome, tamanho, amostras } = empacotar(w.nome, w.ciclos);
-    return { nome, tamanho, amostras: ondaParaTexto(amostras) };
+    return { nome, tamanho, amostras: paraTexto(amostras) };
   });
 }
 
@@ -77,7 +62,7 @@ export async function receberWavetables(lista) {
   for (const item of Array.isArray(lista) ? lista : []) {
     try {
       if (typeof item?.nome !== 'string' || !(item.tamanho > 0) || typeof item.amostras !== 'string') continue;
-      const amostras = textoParaOnda(item.amostras);
+      const amostras = deTexto(item.amostras, Float32Array);
       if (amostras.length < item.tamanho) continue;
       const ciclos = escolherCiclos(desempacotar({ tamanho: item.tamanho, amostras }));
       const nomeBase = item.nome.slice(0, TAMANHO_MAXIMO_NOME).trim() || 'Wavetable';

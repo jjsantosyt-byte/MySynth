@@ -1,0 +1,14 @@
+Sons gravados que vêm com o app (aparecem na lista do One Shot, em "Fábrica").
+
+Como colocar um som aqui:
+1. Coloque o arquivo (.wav ou .mp3) nesta pasta, com a nota no nome (ex.: Piano C4.wav).
+   Um som por arquivo, até 20 segundos.
+2. Adicione o som em samples/lista.json: { "arquivo": "Piano C4.wav", "nome": "Piano" }
+   O "nome" é o que aparece no app (cada som com um nome diferente).
+   Depois de publicar, não mude mais: os presets guardam ele.
+3. Aumente o número VERSAO_SONS no arquivo sw.js (para o som novo tocar sem internet).
+4. Faça o commit e publique (git push).
+
+Preset que vem com o app (pastas presets/) e usa som gravado: o som precisa estar aqui, e o
+"ruidoTipo" do preset precisa ser "som:fabrica/Piano". Sons que vêm DENTRO de um .synth só
+entram pelo botão Importar do app, não pelas pastas presets/.

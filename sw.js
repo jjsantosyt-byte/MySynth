@@ -36,6 +36,8 @@ const ARQUIVOS = [
   'dsp/warp.js',
   'dsp/efeitos/modulaveis.js',
   'interface/abertura.js',
+  'interface/armazem.js',
+  'interface/armazem-sons.js',
   'interface/armazem-wavetables.js',
   'interface/idioma.js',
   'interface/sons.js',
@@ -54,9 +56,15 @@ const ARQUIVOS = [
   'interface/presets-projeto.js',
   'interface/presets.js',
   'interface/seletor.js',
+  'interface/texto-binario.js',
   'interface/wavetables.js',
   'presets/lista.json',
+  'samples/lista.json',
 ];
+
+// Aumentar ao colocar ou trocar um som em samples/. Os sons só são lidos quando alguém escolhe um;
+// com este arquivo diferente, os aparelhos baixam todos, e os novos também tocam sem internet.
+const VERSAO_SONS = 0;
 
 // Quanto esperar pela rede antes de usar a cópia guardada
 const ESPERA_REDE_MS = 3000;
@@ -73,11 +81,21 @@ async function arquivosDePresets() {
   }
 }
 
+// Os sons gravados que vêm com o app: os nomes estão em samples/lista.json
+async function arquivosDeSons() {
+  try {
+    const { sons } = await (await fetch('samples/lista.json')).json();
+    return sons.map(({ arquivo }) => `samples/${encodeURIComponent(arquivo)}`);
+  } catch {
+    return [];
+  }
+}
+
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
     (async () => {
       const gaveta = await caches.open(GAVETA);
-      const todos = [...ARQUIVOS, ...(await arquivosDePresets())];
+      const todos = [...ARQUIVOS, ...(await arquivosDePresets()), ...(await arquivosDeSons())];
       // Um por um: se algum arquivo faltar, os outros são guardados mesmo assim
       await Promise.all(todos.map((arquivo) => gaveta.add(arquivo).catch(() => {})));
     })()
