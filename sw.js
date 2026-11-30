@@ -38,6 +38,7 @@ const ARQUIVOS = [
   'interface/abertura.js',
   'interface/armazem-wavetables.js',
   'interface/idioma.js',
+  'interface/sons.js',
   'interface/envelope-arrastar.js',
   'interface/icones.js',
   'interface/tema.js',

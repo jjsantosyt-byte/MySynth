@@ -173,13 +173,30 @@ export class Ponte {
     return t;
   }
 
-  // Guarda um som do One Shot (montado por dsp/amostras.js) dentro do C++. Devolve o endereço
-  // dele (0 = falhou).
-  guardarAmostra({ niveis, tamanho, taxa }) {
+  // Guarda um som do One Shot (montado por dsp/amostras.js) dentro do C++, aos poucos: um som
+  // grande copiado de uma vez só poderia engasgar as notas que estão tocando. Devolve a cópia
+  // em andamento { endereco, partes... } para o copiarAmostra (null = não deu: falta memória).
+  comecarAmostra({ niveis, tamanho, taxa }) {
     const a = this.c.criarAmostra(niveis[0].length, tamanho, niveis.length, taxa);
-    if (!a) return 0;
+    if (!a) return null;
+    const partes = niveis.flatMap((canais, n) => canais.map((som, c) => ({ som, destino: this.c.amostraDados(a, n, c) / 4 })));
+    return { endereco: a, partes, parte: 0, feito: 0 };
+  }
+
+  // Copia até "maximo" números; devolve true quando o som está inteiro dentro do C++
+  copiarAmostra(copia, maximo) {
     this.renovar(); // a memória pode ter crescido
-    niveis.forEach((canais, n) => canais.forEach((som, c) => this.f32.set(som, this.c.amostraDados(a, n, c) / 4)));
-    return a;
+    while (maximo > 0 && copia.parte < copia.partes.length) {
+      const { som, destino } = copia.partes[copia.parte];
+      const fim = Math.min(som.length, copia.feito + maximo);
+      this.f32.set(som.subarray(copia.feito, fim), destino + copia.feito);
+      maximo -= fim - copia.feito;
+      copia.feito = fim;
+      if (fim === som.length) {
+        copia.parte++;
+        copia.feito = 0;
+      }
+    }
+    return copia.parte === copia.partes.length;
   }
 }

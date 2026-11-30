@@ -32,19 +32,20 @@ function criarFiltro() {
   }
   // Volume exato nos graves: 0,5 + 2 × soma = 1
   const soma = coefs.reduce((s, c) => s + c, 0);
-  return coefs.map((c) => (c * 0.25) / soma);
+  return Float64Array.from(coefs, (c) => (c * 0.25) / soma);
 }
 
 // Metade dos pontos, sem os agudos que não cabem mais. O ponto k fica em cima do 2k (sem atraso).
 function reduzir(som) {
+  // Cópia com silêncio dos dois lados: a conta nunca lê fora da lista (bem mais rápido)
+  const x = new Float32Array(som.length + 2 * MEIO + 2);
+  x.set(som, MEIO);
   const menor = new Float32Array((som.length + 1) >> 1);
+  const qtd = COEFS.length;
   for (let k = 0; k < menor.length; k++) {
-    const meio = 2 * k;
-    let soma = 0.5 * som[meio];
-    for (let j = 0; j < COEFS.length; j++) {
-      const d = 2 * j + 1;
-      soma += COEFS[j] * ((som[meio - d] || 0) + (som[meio + d] || 0)); // (fora do som: silêncio)
-    }
+    const meio = MEIO + 2 * k;
+    let soma = 0.5 * x[meio];
+    for (let j = 0, d = 1; j < qtd; j++, d += 2) soma += COEFS[j] * (x[meio - d] + x[meio + d]);
     menor[k] = soma;
   }
   return menor;

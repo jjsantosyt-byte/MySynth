@@ -144,7 +144,7 @@ const TEXTOS = new Map(
     'Modo de Warp anterior': 'Previous Warp mode',
     'Próximo modo de Warp': 'Next Warp mode',
     'Para qual filtro o oscilador vai': 'Which filter the oscillator goes to',
-    'Para qual filtro o ruído vai': 'Which filter the noise goes to',
+    'Para qual filtro o One Shot vai': 'Which filter the One Shot goes to',
     Fábrica: 'Factory',
     Minhas: 'Mine',
     'Importar .wav': 'Import .wav',
@@ -159,18 +159,24 @@ const TEXTOS = new Map(
     'Esse .wav não parece uma wavetable (ciclos de 2048 pontos) nem uma onda de ciclo único. Transformar samples comuns em wavetable fica para uma próxima etapa.':
       "This .wav doesn't look like a wavetable (2048-point cycles) or a single-cycle wave. Turning regular samples into wavetables will come later.",
 
-    // Ruído
-    Ruído: 'Noise',
+    // One Shot (o knob Início traz o texto pronto por idioma: "Início" já é "Init", dos presets)
+    Meus: 'Mine',
+    'Importar som': 'Import sound',
+    'Importe um som em .wav ou .mp3 (até 20 s). Com a nota no nome (ex.: Piano C4.wav), ele já entra afinado.':
+      'Import a .wav or .mp3 sound (up to 20 s). With the note in its name (e.g. Piano C4.wav), it comes in tune.',
+    'Lendo o som…': 'Reading the sound…',
+    'Esse arquivo é grande demais (máximo 60 MB).': 'This file is too big (60 MB maximum).',
+    'Não consegui ler esse arquivo. Use um som em .wav ou .mp3.': "Couldn't read this file. Use a .wav or .mp3 sound.",
+    'Esse arquivo não tem som (só silêncio).': 'This file has no sound (only silence).',
+    'Não há memória para esse som. Use um arquivo mais curto.': "There isn't enough memory for this sound. Use a shorter file.",
     Ligado: 'On',
     Desligado: 'Off',
-    '1 ruído': '1 noise',
-    Duração: 'Length',
-    'Pitch Ruído': 'Noise Pitch',
-    'Duração Ruído': 'Noise Length',
-    'Tipo de ruído anterior': 'Previous noise type',
-    'Próximo tipo de ruído': 'Next noise type',
-    'A cor do ruído acompanha a nota': 'Noise color follows the note',
-    'Acordes: só a nota mais recente toca ruído': 'Chords: only the newest note plays noise',
+    '1 som': '1 sound',
+    'Som anterior': 'Previous sound',
+    'Próximo som': 'Next sound',
+    'Ligado: repete sem parar. Desligado: toca uma vez': 'On: repeats nonstop. Off: plays once',
+    'O som acompanha a nota tocada': 'The sound follows the note you play',
+    'Acordes: só a nota mais recente toca o som': 'Chords: only the newest note plays the sound',
 
     // Filtros e rotas
     'Filtro 1': 'Filter 1',
@@ -290,6 +296,17 @@ const MODELOS = [
   [/^(Saturação|Distorção|Filtro Track|EQ|Compressor|Phaser|Flanger|Chorus|Delay|Reverb) · (.+)$/, (m) => `${parte(m[1])} · ${parte(m[2])}`],
   [/^Apagar o preset "(.+)"\? Isso não pode ser desfeito\.$/, (m) => `Delete the preset "${m[1]}"? This can't be undone.`],
   [/^Apagar a wavetable "(.+)" deste aparelho\? Presets que usam ela passam a abrir com a Básica\.$/, (m) => `Delete the wavetable "${m[1]}" from this device? Presets that use it will open with Basic.`],
+  [/^Apagar o som "(.+)"\? Presets que usam ele ficam sem esse som\.$/, (m) => `Delete the sound "${m[1]}"? Presets that use it will lose this sound.`],
+  [/^"(.+)" apagado\.$/, (m) => `"${m[1]}" deleted.`],
+  [/^O som "(.+)" não está neste aparelho: o One Shot fica em silêncio\.$/, (m) => `The sound "${m[1]}" isn't on this device: One Shot stays silent.`],
+  [
+    /^"(.+)" (substituído|importado)\. Nota base: (\S+?)( \(não achei a nota no nome; ajuste em Base\))?\.( Usei só os primeiros (\d+) s\.)? Por enquanto, ele some ao fechar o app\.$/,
+    (m) =>
+      `"${m[1]}" ${m[2] === 'substituído' ? 'replaced' : 'imported'}. Base note: ${m[3]}` +
+      (m[4] ? ' (no note found in the name; adjust it in Base).' : '.') +
+      (m[5] ? ` Only the first ${m[6]} s were used.` : '') +
+      ' For now, it disappears when you close the app.',
+  ],
   [/^Exportar (.+)$/, (m) => `Export ${m[1]}`],
   [/^Apagar (.+)$/, (m) => `Delete ${m[1]}`],
   [/^Oscilador ([ABC]): mostrar Pan, Blend, Phase e Rand$/, (m) => `Oscillator ${m[1]}: show Pan, Blend, Phase and Rand`],

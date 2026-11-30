@@ -851,7 +851,7 @@ h1 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* Aba OSC: OSC A (mais largo), OSC B, OSC C e Ruído (mais estreito) */
+/* Aba OSC: OSC A (mais largo), OSC B, OSC C e One Shot (mais estreito) */
 .modulos.modulos-osc {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr);
 }
@@ -1863,8 +1863,8 @@ h1 {
   }
 }
 
-/* ---------- Cartão do Ruído ---------- */
-/* Linhas com 2 coisas lado a lado (tipo + rota; Track + 1 ruído) */
+/* ---------- Cartão One Shot ---------- */
+/* Linhas com 2 coisas lado a lado (som + rota; Loop + 1 som; Track + Base) */
 .linha-ruido {
   display: flex;
   align-items: center;
@@ -1880,32 +1880,49 @@ h1 {
 .linha-ruido .seletor-wt-nome {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: none;
+}
+
+/* Base: nota em que o som foi gravado (apagada com o Track desligado) */
+#ruido-base {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#ruido-base .seletor {
+  flex: 1 1 auto;
+}
+
+#ruido-base .seletor-controle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#ruido-base .seletor-numero {
+  flex: 1 1 auto;
 }
 
 .linha-ruido .chave {
   flex: 1 1 0;
 }
 
-/* Loop | One Shot */
-.modo-ruido .botao {
-  flex: 1 1 0;
-  padding: 0 6px;
-}
-
-/* Knob sem efeito agora (ex.: Duração com o ruído em Loop) */
-.knob.desabilitado {
-  opacity: 0.4;
-}
-
 @media (orientation: landscape) and (max-height: 500px) {
-  .modo-ruido .botao {
-    min-height: 24px;
-    font-size: 12px;
-  }
-
   .cartao-ruido .linha-ruido .chave {
     min-height: 22px;
     padding: 0 6px;
+  }
+
+  /* Som e rota: o nome fica com todo o espaço (sem as setas; tocar nele abre a lista) */
+  .cartao-ruido .seletor-wt .seletor-botao {
+    display: none;
+  }
+
+  .cartao-ruido .seletor-wt-lista {
+    height: 26px;
+  }
+
+  .cartao-ruido .linha-ruido .chave.rota {
+    flex: 0 0 44px;
   }
 }
 
@@ -4230,10 +4247,10 @@ html[data-tema='basico'] .lfo-editar {
      - Unison só com o número (arrastar muda; toque duplo = 1), como Oct/Semi/Fine
      - Oct/Semi/Fine com o nome em cima do número (não encostam)
      - chave On/Off do oscilador só com o LED */
-  .cartao-osc .seletor-wt .seletor-botao,
-  .cartao-ruido .seletor-wt .seletor-botao {
+  .cartao-osc .seletor-wt .seletor-botao {
     display: none;
   }
+  html:not([data-tema='basico']) .cartao-ruido .cabecalho-cartao .chave,
   html:not([data-tema='basico']) .cabecalho-osc .chave {
     font-size: 0;
     padding: 0;
@@ -4241,7 +4258,6 @@ html[data-tema='basico'] .lfo-editar {
     min-width: 28px;
     gap: 0;
   }
-  .modo-ruido .botao,
   .cartao-ruido .linha-ruido .chave {
     white-space: nowrap;
     font-size: 10px;
@@ -4295,6 +4311,8 @@ html[data-tema='basico'] .lfo-editar {
   .cartao-osc .linha-afinacao {
     gap: 2px;
   }
+  /* (a Base do One Shot também) */
+  #ruido-base .seletor-linha,
   .cartao-osc .linha-afinacao .seletor-linha {
     flex: 1 1 0;
     flex-direction: column;
@@ -4302,6 +4320,10 @@ html[data-tema='basico'] .lfo-editar {
     gap: 0;
     min-width: 0;
   }
+  #ruido-base .seletor-numero {
+    min-width: 0;
+  }
+  #ruido-base .seletor-rotulo,
   .cartao-osc .linha-afinacao .seletor-rotulo {
     font-size: 8px;
     line-height: 1;

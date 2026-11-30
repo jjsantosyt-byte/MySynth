@@ -315,32 +315,32 @@
             </div>
           </article>
 
-          <!-- Ruído: passa pelo mesmo filtro e envelope das notas -->
+          <!-- One Shot: ruídos e sons gravados (interface/sons.js) -->
           <article class="cartao cartao-ruido">
             <div class="cabecalho-cartao">
-              <h2 class="titulo-cartao">Ruído</h2>
+              <h2 class="titulo-cartao">One Shot</h2>
               <button id="ruido-ligado" class="chave" aria-pressed="false">Off</button>
             </div>
-            <!-- Tipo (White, Pink, Brown) e rota de filtro, numa linha -->
+            <!-- Som (tocar no nome abre a lista, com Importar) e rota de filtro -->
             <div class="linha-ruido">
               <div class="seletor-wt">
-                <button id="ruido-anterior" class="seletor-botao" aria-label="Tipo de ruído anterior"><svg class="icone" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8L10 13" /></svg></button>
-                <span id="ruido-tipo" class="seletor-wt-nome">White</span>
-                <button id="ruido-proximo" class="seletor-botao" aria-label="Próximo tipo de ruído"><svg class="icone" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3L11 8L6 13" /></svg></button>
+                <button id="ruido-anterior" class="seletor-botao" aria-label="Som anterior"><svg class="icone" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8L10 13" /></svg></button>
+                <button id="ruido-tipo" class="seletor-wt-nome seletor-wt-lista" aria-haspopup="dialog">White</button>
+                <button id="ruido-proximo" class="seletor-botao" aria-label="Próximo som"><svg class="icone" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3L11 8L6 13" /></svg></button>
               </div>
-              <button class="chave rota" data-rota="rotaRuido" title="Para qual filtro o ruído vai">F1</button>
+              <button class="chave rota" data-rota="rotaRuido" title="Para qual filtro o One Shot vai">F1</button>
             </div>
-            <!-- Loop = contínuo; One Shot = só uma rajada no começo da nota (knob Duração) -->
-            <div id="modo-ruido" class="grupo-botoes modo-ruido">
-              <button class="botao" data-modo="loop">Loop</button>
-              <button class="botao" data-modo="oneshot">One Shot</button>
-            </div>
-            <!-- Nível, Duração (One Shot) e Pitch (cor do ruído) -->
-            <div id="knobs-ruido" class="linha-knobs"></div>
-            <!-- Track: a cor acompanha a nota · 1 ruído: acordes com um ruído só -->
+            <!-- Loop: repete sem parar (desligado = toca uma vez) · 1 som: acordes com um som só -->
             <div class="linha-ruido">
-              <button id="ruido-track" class="chave" aria-pressed="false" title="A cor do ruído acompanha a nota">Track</button>
-              <button id="ruido-unico" class="chave" aria-pressed="true" title="Acordes: só a nota mais recente toca ruído">1 ruído</button>
+              <button id="ruido-loop" class="chave" aria-pressed="true" title="Ligado: repete sem parar. Desligado: toca uma vez">Loop</button>
+              <button id="ruido-unico" class="chave" aria-pressed="true" title="Acordes: só a nota mais recente toca o som">1 som</button>
+            </div>
+            <!-- Nível, Início, Tail (release) e Pitch -->
+            <div id="knobs-ruido" class="linha-knobs"></div>
+            <!-- Track: o som acompanha a nota · Base: em que nota ele foi gravado -->
+            <div class="linha-ruido">
+              <button id="ruido-track" class="chave" aria-pressed="false" title="O som acompanha a nota tocada">Track</button>
+              <div id="ruido-base" class="linha-afinacao"></div>
             </div>
           </article>
         </div>

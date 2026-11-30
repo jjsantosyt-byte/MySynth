@@ -3,7 +3,7 @@
 
 // Primeiro de tudo: o idioma (com o app em inglês, o tradutor começa a olhar a tela antes de
 // qualquer outra parte montar os seus textos)
-import './interface/idioma.js';
+import { EM_INGLES } from './interface/idioma.js';
 import { listaWavetables, obterWavetable, existeWavetable, esquecerMontada } from './wavetable.js';
 import { desenharOnda, desenharEnvelope, desenharFiltro, desenharLFO } from './visualizacao.js';
 import { TIPOS_FILTRO } from './dsp/filtro.js';
@@ -32,7 +32,8 @@ import { criarHistorico } from './interface/historico.js';
 import {
   MOD_EFEITOS, NOTA_MINIMA_TRACK, NOTA_MAXIMA_TRACK, TIPOS_DISTORCAO, TIPOS_SATURACAO, tempoDoTamanho,
 } from './dsp/efeitos/modulaveis.js';
-import { TIPOS_RUIDO } from './dsp/ruido.js';
+import { montarAmostra } from './dsp/amostras.js';
+import { criarListaSons, listaSons, buscarSom, ehGravado, nomeDoSom, nomeDaNota } from './interface/sons.js';
 import { criarPresets } from './interface/presets.js';
 import {
   criarListaWavetables,
@@ -137,7 +138,7 @@ const estado = {
     panOscC: 0,
     blendOscC: 1,
     warpOscC: 0,
-    ruido: 0.5, // nível do ruído (0 a 1)
+    ruido: 0.5, // nível do One Shot (0 a 1)
     cutoff: 2000, // Hz
     resonancia: 0.1, // 0 a 1
     cutoff2: 2000, // Filtro 2 (Hz)
@@ -163,13 +164,19 @@ const estado = {
     unison: 1, // cópias do oscilador por nota
     glide: 0, // segundos do escorregão entre notas (0 = desligado)
     glideSempre: false, // escorregar mesmo sem emendar as notas
-    ruidoLigado: false, // ruído somado ao oscilador
-    ruidoTipo: 'white', // 'white', 'pink', 'brown' ou 'blue'
-    ruidoModo: 'loop', // 'loop' (contínuo) ou 'oneshot' (rajada no começo da nota)
-    ruidoDuracao: 0.2, // One Shot: segundos até sumir
-    ruidoTrack: false, // a cor do ruído acompanha a nota
-    ruidoPitch: 0, // cor do ruído, em semitons (-24 a +24)
-    ruidoUnico: true, // acordes: só a nota mais recente toca ruído
+    // One Shot (os nomes "ruido..." são de quando ele só tocava ruídos)
+    ruidoLigado: false,
+    ruidoTipo: 'white', // um ruído (dsp/ruido.js) ou um som gravado ('som:Nome'; interface/sons.js)
+    // 'loop' (repete), 'umavez' (Loop desligado) ou 'oneshot' (só presets antigos: some desde o
+    // ataque, no tempo de ruidoDuracao)
+    ruidoModo: 'loop',
+    ruidoDuracao: 0.2,
+    ruidoInicio: 0, // ponto do som onde a nota começa (0 a 1)
+    ruidoTail: 0, // release próprio, em segundos (0 = a soltura do ENV 1)
+    ruidoTrack: false, // o som acompanha a nota
+    ruidoNotaBase: 60, // nota em que o som foi gravado (60 = C4)
+    ruidoPitch: 0, // semitons (-24 a +24)
+    ruidoUnico: true, // acordes: só a nota mais recente toca
     oitavaOsc: 0, // afinação do oscilador A: oitavas (-3 a +3)
     semiOsc: 0, // e semitons (-12 a +12)
     faseOsc: 0, // Phase: ponto de início da onda (0 a 1 = 0° a 360°)
@@ -298,6 +305,12 @@ function aplicarSom(som, { manterNotas = false } = {}) {
   for (const id of Object.keys(estado.efeitos)) enviarEfeito(id);
   enviarLigacoes();
 
+  // Som gravado que não está neste aparelho: o One Shot fica em silêncio
+  const { ruidoLigado, ruidoTipo } = estado.opcoes;
+  if (ruidoLigado && !buscarSom(ruidoTipo)) {
+    mostrarRecado(`O som "${nomeDoSom(ruidoTipo)}" não está neste aparelho: o One Shot fica em silêncio.`, 6);
+  }
+
   // Tela
   document.querySelectorAll('.knob, .seletor').forEach((el) => el.sincronizar?.());
   for (const sincronizar of sincronizadores) sincronizar();
@@ -367,6 +380,7 @@ async function ligarSom() {
     synth.connect(contexto.destination);
 
     // Envia uma cópia da wavetable de cada oscilador para o motor de som (motor novo: vazio).
+    sonsNoMotor.clear();
     tabelasNoMotor.clear();
     for (const osc of OSCILADORES) enviarWavetable(osc, synth);
 
@@ -388,6 +402,11 @@ async function ligarSom() {
       }
       if (evento.data.tipo === 'wasm') {
         console.info(`MySynth: motor C++ carregado (versão ${evento.data.versao})`);
+        return;
+      }
+      if (evento.data.tipo === 'amostraFalhou') {
+        sonsNoMotor.delete(evento.data.id);
+        mostrarRecado('Não há memória para esse som. Use um arquivo mais curto.', 6);
         return;
       }
       if (evento.data.tipo === 'consertado') {
@@ -542,7 +561,33 @@ function definirOpcao(nome, valor) {
 function enviarOpcao(nome) {
   let valor = estado.opcoes[nome];
   if (nome === 'vozes') valor = Math.min(valor, MAX_VOZES_APARELHO); // limite do aparelho
+  if (nome === 'ruidoTipo') enviarSom(valor);
   estado.synth?.port.postMessage({ tipo: 'opcao', nome, valor });
+}
+
+// Sons gravados que o motor já tem (id → o som). Como as wavetables: o som inteiro só vai uma
+// vez, e os que saíram de uso são esquecidos (memória do celular).
+const sonsNoMotor = new Map();
+
+function enviarSom(id) {
+  if (!estado.synth) return;
+  const som = buscarSom(id);
+  if (ehGravado(id) && som && sonsNoMotor.get(id) !== som) {
+    const amostra = montarAmostra(id, som.canais, som.taxa);
+    amostra.niveis[0] = som.canais.map((canal) => canal.slice()); // (a tela fica com o original)
+    // Entrega sem copiar de novo (transferência)
+    estado.synth.port.postMessage({ tipo: 'amostra', amostra }, amostra.niveis.flat().map((c) => c.buffer));
+    sonsNoMotor.set(id, som);
+  }
+  limparSonsDoMotor(id);
+}
+
+function limparSonsDoMotor(emUso = estado.opcoes.ruidoTipo) {
+  for (const id of sonsNoMotor.keys()) {
+    if (id === emUso) continue;
+    sonsNoMotor.delete(id);
+    estado.synth?.port.postMessage({ tipo: 'esquecerAmostra', id });
+  }
 }
 
 // Muda um ajuste de uma fonte de modulação (ex.: rate do LFO 1).
@@ -1282,8 +1327,6 @@ document.querySelector('[data-knobs-efeito="distorcao"]').append(
 // Filtro Track: tipo + Cutoff em NOTAS (anda de semitom em semitom), Track, Reso, Mix.
 // Com Track 100%, o Cutoff aparece como distância da nota tocada ("+12 st" = uma oitava
 // acima); senão, como a nota fixa ("C5").
-const NOMES_NOTAS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const nomeDaNota = (nota) => NOMES_NOTAS[((nota % 12) + 12) % 12] + (Math.floor(nota / 12) - 1); // 60 = C4
 botoesDeTipo('filtroTrack', document.getElementById('tipos-filtro-track'), TIPOS_FILTRO, {
   lp12: 'LP 12',
   lp24: 'LP 24',
@@ -1456,7 +1499,7 @@ for (const f of FILTROS) {
   sincronizadores.push(mostrar);
 }
 
-// ---------- Rotas de filtro (botões no OSC A e no Ruído) ----------
+// ---------- Rotas de filtro (botões nos osciladores e no One Shot) ----------
 // Tocar troca: F1 → F2 → F1→F2 → F2→F1 → F1...
 const ROTAS = ['f1', 'f2', 'f12', 'f21'];
 const NOMES_ROTA = { f1: 'F1', f2: 'F2', f12: 'F1→F2', f21: 'F2→F1' };
@@ -1552,69 +1595,103 @@ document.querySelectorAll('[data-tela-env]').forEach((tela) => {
   });
 });
 
-// ---------- Ruído (aba OSC) ----------
+// ---------- One Shot (aba OSC): ruídos e sons gravados ----------
 
 const botaoRuido = document.getElementById('ruido-ligado');
 const nomeRuido = document.getElementById('ruido-tipo');
-const NOMES_RUIDO = { white: 'White', pink: 'Pink', brown: 'Brown', blue: 'Blue' };
-
-const modoRuido = document.getElementById('modo-ruido');
+const botaoLoop = document.getElementById('ruido-loop');
 const botaoTrack = document.getElementById('ruido-track');
 const botaoUnico = document.getElementById('ruido-unico');
 
-function mostrarRuido() {
-  const ligado = estado.opcoes.ruidoLigado;
-  botaoRuido.setAttribute('aria-pressed', ligado);
-  botaoRuido.textContent = ligado ? 'On' : 'Off';
-  nomeRuido.textContent = NOMES_RUIDO[estado.opcoes.ruidoTipo];
-  modoRuido.querySelectorAll('.botao').forEach((botao) => {
-    botao.classList.toggle('escolhido', botao.dataset.modo === estado.opcoes.ruidoModo);
-  });
-  knobDuracao.classList.toggle('desabilitado', estado.opcoes.ruidoModo !== 'oneshot');
-  botaoTrack.setAttribute('aria-pressed', estado.opcoes.ruidoTrack);
-  botaoUnico.setAttribute('aria-pressed', estado.opcoes.ruidoUnico);
+// Base: em que nota o som foi gravado (só conta com o Track ligado)
+const seletorBase = criarSeletor({
+  rotulo: 'Base',
+  rotuloAoLado: true,
+  min: 0,
+  max: 127,
+  padrao: estado.opcoes.ruidoNotaBase,
+  pixelsPorPasso: 6,
+  formatar: nomeDaNota,
+  aoMudar: (v) => definirOpcao('ruidoNotaBase', v),
+  ler: () => estado.opcoes.ruidoNotaBase,
+});
+document.getElementById('ruido-base').append(seletorBase);
+
+function mostrarOneShot() {
+  const { ruidoLigado, ruidoTipo, ruidoModo, ruidoTrack, ruidoUnico } = estado.opcoes;
+  botaoRuido.setAttribute('aria-pressed', ruidoLigado);
+  botaoRuido.textContent = ruidoLigado ? 'On' : 'Off';
+  nomeRuido.textContent = nomeDoSom(ruidoTipo);
+  // (o modo 'oneshot' dos presets antigos também aparece como Loop desligado)
+  botaoLoop.setAttribute('aria-pressed', ruidoModo === 'loop');
+  botaoTrack.setAttribute('aria-pressed', ruidoTrack);
+  botaoUnico.setAttribute('aria-pressed', ruidoUnico);
+  seletorBase.habilitar(ruidoTrack);
 }
 
-// Loop | One Shot
-modoRuido.querySelectorAll('.botao').forEach((botao) => {
+// Botões liga/desliga: cada toque inverte a opção
+for (const [botao, nome] of [[botaoRuido, 'ruidoLigado'], [botaoTrack, 'ruidoTrack'], [botaoUnico, 'ruidoUnico']]) {
   botao.addEventListener('click', () => {
-    definirOpcao('ruidoModo', botao.dataset.modo);
-    mostrarRuido();
+    definirOpcao(nome, !estado.opcoes[nome]);
+    mostrarOneShot();
   });
-});
-// Track (a cor acompanha a nota) e "1 ruído" (acordes com um ruído só)
-botaoTrack.addEventListener('click', () => {
-  definirOpcao('ruidoTrack', !estado.opcoes.ruidoTrack);
-  mostrarRuido();
-});
-botaoUnico.addEventListener('click', () => {
-  definirOpcao('ruidoUnico', !estado.opcoes.ruidoUnico);
-  mostrarRuido();
-});
-
-botaoRuido.addEventListener('click', () => {
-  definirOpcao('ruidoLigado', !estado.opcoes.ruidoLigado);
-  mostrarRuido();
-});
-
-function andarRuido(passo) {
-  const i = TIPOS_RUIDO.indexOf(estado.opcoes.ruidoTipo);
-  definirOpcao('ruidoTipo', TIPOS_RUIDO[(i + passo + TIPOS_RUIDO.length) % TIPOS_RUIDO.length]);
-  mostrarRuido();
 }
-document.getElementById('ruido-anterior').addEventListener('click', () => andarRuido(-1));
-document.getElementById('ruido-proximo').addEventListener('click', () => andarRuido(1));
-
-// Duração do One Shot: de 5 ms (um "tic") a 2 s, com mais precisão nos tempos curtos
-const knobDuracao = criarKnob({
-  rotulo: 'Duração',
-  destino: 'ruidoDuracao',
-  escala: escalaExponencial(0.005, 2),
-  padrao: estado.opcoes.ruidoDuracao,
-  formatar: formatarTempo,
-  aoMudar: (v) => definirOpcao('ruidoDuracao', v),
-  ler: () => estado.opcoes.ruidoDuracao,
+botaoLoop.addEventListener('click', () => {
+  definirOpcao('ruidoModo', estado.opcoes.ruidoModo === 'loop' ? 'umavez' : 'loop');
+  mostrarOneShot();
 });
+
+// Escolhe um som. Passando de ruído para som gravado (ou ao contrário), os outros controles vão
+// para o ponto de partida de cada um: ruído = em Loop, um só no acorde; gravado = toca uma vez,
+// afinado pela nota, um por nota e com um Tail curto. Entre dois do mesmo grupo, ficam como estão
+// (só a Base é de cada gravação).
+function escolherSom(id) {
+  const gravado = ehGravado(id);
+  if (gravado !== ehGravado(estado.opcoes.ruidoTipo)) {
+    const ajustes = gravado
+      ? { ruidoModo: 'umavez', ruidoTrack: true, ruidoUnico: false, ruidoInicio: 0, ruidoPitch: 0, ruidoTail: 0.3 }
+      : { ruidoModo: 'loop', ruidoTrack: false, ruidoUnico: true, ruidoInicio: 0, ruidoPitch: 0, ruidoTail: 0, ruidoNotaBase: 60 };
+    for (const [nome, valor] of Object.entries(ajustes)) definirOpcao(nome, valor);
+  }
+  if (gravado) definirOpcao('ruidoNotaBase', buscarSom(id)?.notaBase ?? 60);
+  definirOpcao('ruidoTipo', id);
+  mostrarOneShot();
+  seletorBase.sincronizar();
+  acompanharKnobs(document.getElementById('knobs-ruido'));
+}
+
+// As setas passam por todos os sons; tocar no nome abre a lista (escolher lá já liga o One Shot)
+function andarSom(passo) {
+  const lista = listaSons();
+  const i = lista.findIndex((s) => s.id === estado.opcoes.ruidoTipo);
+  escolherSom(lista[i < 0 ? 0 : (i + passo + lista.length) % lista.length].id);
+}
+document.getElementById('ruido-anterior').addEventListener('click', () => andarSom(-1));
+document.getElementById('ruido-proximo').addEventListener('click', () => andarSom(1));
+
+const janelaSons = criarListaSons({
+  idAtual: () => estado.opcoes.ruidoTipo,
+  escolher: (id) => {
+    if (!estado.opcoes.ruidoLigado) definirOpcao('ruidoLigado', true);
+    escolherSom(id);
+  },
+  // Apagou o que está em uso → volta para o White, desligado (um ruído de surpresa assusta)
+  aoApagar: (id) => {
+    if (estado.opcoes.ruidoTipo === id) {
+      definirOpcao('ruidoLigado', false);
+      escolherSom('white');
+    }
+    limparSonsDoMotor();
+  },
+});
+nomeRuido.addEventListener('click', () => janelaSons.abrir());
+
+// Tail: 0 (todo para a esquerda) = a soltura do ENV 1; depois, de 10 ms a 10 s
+const TAIL_PONTA = 0.02; // pedacinho do giro que vale "ENV 1"
+const escalaTail = {
+  paraValor: (p) => (p < TAIL_PONTA ? 0 : 0.01 * Math.pow(1000, p)),
+  paraPosicao: (v) => (v > 0 ? Math.log(v / 0.01) / Math.log(1000) : 0),
+};
 document.getElementById('knobs-ruido').append(
   criarKnob({
     rotulo: 'Nível',
@@ -1625,11 +1702,28 @@ document.getElementById('knobs-ruido').append(
     aoMudar: (v) => definirParametro('ruido', v),
     ler: () => estado.parametros.ruido,
   }),
-  knobDuracao,
-  // Pitch: a "cor" do ruído (o trecho tocado mais rápido = mais brilhante), em semitons
+  // Início: de que ponto do som a nota começa (os ruídos em Loop começam num ponto sorteado)
+  criarKnob({
+    rotulo: EM_INGLES ? 'Start' : 'Início', // (a lista de idioma já usa "Início" = "Init", dos presets)
+    escala: escalaLinear(0, 1),
+    padrao: estado.opcoes.ruidoInicio,
+    formatar: formatarPorcentagem,
+    aoMudar: (v) => definirOpcao('ruidoInicio', v),
+    ler: () => estado.opcoes.ruidoInicio,
+  }),
+  criarKnob({
+    rotulo: 'Tail',
+    destino: 'ruidoDuracao', // (nome antigo do destino; a modulação vale com o Tail ligado)
+    escala: escalaTail,
+    padrao: estado.opcoes.ruidoTail,
+    formatar: (v) => (v > 0 ? formatarTempo(v) : 'ENV 1'),
+    aoMudar: (v) => definirOpcao('ruidoTail', v),
+    ler: () => estado.opcoes.ruidoTail,
+  }),
+  // Pitch em semitons (o som tocado mais rápido = mais agudo; num ruído, mais brilhante)
   criarKnob({
     rotulo: 'Pitch',
-    destino: 'ruidoPitch', // aceita modulação (sem degraus: o ruído "varre")
+    destino: 'ruidoPitch', // aceita modulação (sem degraus)
     escala: escalaLinear(-24, 24),
     padrao: estado.opcoes.ruidoPitch,
     formatar: (v) => (Math.round(v) > 0 ? '+' : '') + Math.round(v) + ' st',
@@ -1638,8 +1732,8 @@ document.getElementById('knobs-ruido').append(
   })
 );
 
-mostrarRuido();
-sincronizadores.push(mostrarRuido);
+mostrarOneShot();
+sincronizadores.push(mostrarOneShot);
 
 // ---------- Aba LFO ----------
 

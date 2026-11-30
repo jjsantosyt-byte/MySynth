@@ -443,19 +443,18 @@ grade Off/4/8/16, modelos prontos (rampa, triângulo, degraus, sidechain).
   ACHADO (não é do LFO): em 640×360 o app TODO ficava quebrado → consertado na revisão abaixo.
 
 **ONE SHOT no lugar do Ruído (30/11/2026, plano aprovado: O1 motor → O2 tela → O3 guardar).** O cartão
-Ruído vira "One Shot": ruídos + sons gravados (de fábrica e importados). Decidido pelo dono: 4º ruído =
+Ruído virou "One Shot": ruídos + sons gravados (de fábrica e importados). Decidido pelo dono: 4º ruído =
 Blue; Tail = como um release; UM botão só "Loop" (vem LIGADO nos ruídos, DESLIGADO nos importados e
 nos outros sons); o dono vai GRAVAR ele mesmo os sons de fábrica (strings, piano). Controles: Nível,
 Pitch, Início, Tail, Loop, Track, Nota base, "1 som" (desligado nos sons gravados).
-- O1 (30/11/2026, FEITA; motor versão 11; a tela ainda é a antiga, só ganhou o Blue):
+- O1 (30/11/2026, FEITA; motor versão 11):
   - Sons: `dsp/amostras.js` (`montarAmostra(id, canais, taxa)`, roda na TELA) monta até 8 níveis
     (cada um com metade dos pontos, filtro meia-banda sem atraso: ponto k = posição k × 2^n).
     Recados: 'amostra' { amostra } (1 vez por som; erro → 'amostraFalhou' { id }), 'esquecerAmostra'
     { id }. Para tocar: opção `ruidoTipo` = id do som, que tem que começar com 'som:' (som que ainda
-    não chegou = silêncio). Ponte: `guardarAmostra`. C++: `Amostra`, `criarAmostra`, `amostraDados`,
+    não chegou = silêncio). C++: `Amostra`, `criarAmostra`, `amostraDados`,
     `apagarAmostra` (0 = uma nota ainda usa; o JS tenta de novo: `amostrasSoltas`). Mono/estéreo.
-  - Opções novas (a tela ainda não usa; pôr no SOM_PADRAO na O2 com estes valores iniciais, senão os
-    presets antigos mudam): `ruidoInicio` 0 (0–1), `ruidoNotaBase` 60, `ruidoTail` 0 (0 = soltura do
+  - Opções novas (estes valores iniciais mantêm os presets antigos iguais): `ruidoInicio` 0 (0–1), `ruidoNotaBase` 60, `ruidoTail` 0 (0 = soltura do
     ENV 1; 0,01–10 s). `ruidoModo`: 'loop' | 'umavez' (Loop desligado: toca até o fim, 1 vez) |
     'oneshot' (SÓ presets antigos — Hi-Hat, Snare, Sad Keys: some desde o ataque, pela Duração; não
     tirar). O destino `ruidoDuracao` modula o Tail nos outros modos (só se Tail > 0).
@@ -471,11 +470,33 @@ Pitch, Início, Tail, Loop, Track, Nota base, "1 som" (desligado nos sons gravad
     de ruído IDÊNTICOS; Blue +3 dB/oitava, RMS 0,347 (White 0,346); afinação certa (44,1 e 48 kHz);
     Tail 0,02/0,5/2 s → -60 dB em 0,02/0,50/2,00 s; 13 casos sem estalo; chiado -55 a -103 dB (nos
     limites entre níveis perde até ~6 dB em 16 kHz); 40 sons de 10 s trocados: memória parada em 21 MB.
-    Montar 10 s estéreo ~0,7 s na tela; copiar para o motor até ~9 ms (PC; pode dar uma falha
-    curtinha se houver som tocando: conferir na O2). Peso: 8 notas + ruído 5,6 → 5,9%; + som 7,8%.
-- O2 (PRÓXIMA): cartão novo, lista (Fábrica/Meus/Importar), botão Loop, knobs Início/Tail/Nota base,
-  traduções; Tail 0 aparece como "ENV 1". O3: guardar no aparelho, ir junto no .synth, pasta
-  `samples/` (pôr no sw.js e no app-android/preparar.sh).
+    Peso: 8 notas + ruído 5,6 → 5,9%; + som 7,8%.
+- O2 (30/11/2026, FEITA, em teste; motor continua 11): cartão "One Shot" (antes "Ruído"):
+  [nome (abre a lista) · rota] / [Loop · 1 som] / knobs Nível, Início, Tail, Pitch / [Track · Base].
+  Base apagada com Track desligado. Tail todo para a esquerda = 0 = "ENV 1"; depois 10 ms–10 s (a
+  modulação do Tail só vale com Tail > 0). Celular deitado: sem as setas ‹ › (o nome usa o espaço) e
+  Base com o nome em cima; ≤ 700 px On/Off só com o LED. Knob Início: texto por idioma no código
+  ("Start"; "Início" na lista = "Init"). Nomes na modulação: One Shot, Pitch One Shot, Tail One Shot.
+  - `interface/sons.js`: catálogo (`RUIDOS`, `MEUS_SONS` { id 'som:Nome', nome, canais, taxa 48000,
+    notaBase }), `notaDoNome` ("Piano C4.wav" → 60; a última nota do nome), `lerArquivo`
+    (decodeAudioData num OfflineAudioContext: .wav, .mp3...; máx. 60 MB e 20 s, cortado com fade de
+    50 ms; lados iguais = mono; volume igualado: pico 0,9) e a janela (Fábrica, Meus, Importar som).
+    Escolher/importar na janela LIGA o One Shot. Importados SÓ na memória (somem ao fechar: O3).
+  - `escolherSom` (principal.js): de ruído para gravado → umavez, Track, "1 som" Off, Tail 0,3 s,
+    Início/Pitch 0; ao contrário → loop, sem Track, "1 som" On, Tail 0, Base C4; dentro do mesmo
+    grupo fica tudo (só a Base é a de cada gravação). Apagar o som em uso = White desligado. Som que
+    não está no aparelho = nome aparece, silêncio + recado (o id fica no som).
+  - Motor só com o som em uso (`enviarSom`, `limparSonsDoMotor`; os níveis vão por transferência).
+    Com notas tocando, o processador copia aos poucos (`copias`, 64 mil números por bloco;
+    ponte `comecarAmostra`/`copiarAmostra`); sem notas, de uma vez. Montar 10 s estéreo: 0,15 s (PC).
+  - Medido: cenários da O1 ainda IDÊNTICOS; 20 s estéreo chegando com 8 notas: 157 ms, som das notas
+    IDÊNTICO (`teste-o1.js chegando`). No app (mudo): importar, afinação, trocar, apagar, Desfazer,
+    arquivo ruim, presets antigos ('oneshot' chega igual). Telas sem cortes: 640×360, 800×360,
+    852×340, 393×760, 1280×800 e inglês + Básico em 640 (nome longo termina em "…").
+    FALTA: ouvir no celular e importar no iPhone/Android.
+  - Nos testes com som: ligar um medidor no lugar do alto-falante e soltar as notas; fechar a aba no fim.
+- O3 (PRÓXIMA): guardar os importados no aparelho, ir junto no .synth, pasta `samples/` com os sons
+  que o dono vai gravar (pôr no sw.js e no app-android/preparar.sh); tirar o aviso "some ao fechar".
 
 **REVISÃO DA TELA DEITADO 800×360 / 640×360 (29/09/2026, R1–R7 aprovados pelo dono, em teste).**
 Bloco "CELULAR DEITADO ESTREITO" no fim do estilo.css: "médio" = deitado até 840 px de largura;
@@ -1077,6 +1098,7 @@ Medido (serra, LP24 +12 st): 4º harmônico vs 1º = -36,3 dB em C3 e em C5 (Tra
 - `interface/janela.js` — janela por cima da tela (usada por presets e wavetables)
 - `interface/piano-roll.js` — piano roll (tela cheia; a música toca no sequenciador do motor.cpp)
 - `interface/medidor.js` — medidor de desempenho (caixinha no canto; liga nas Configurações)
+- `interface/sons.js` — sons do One Shot: ruídos, importados, leitura dos arquivos e a lista
 - `interface/wavetables.js` — lista de wavetables e botão Importar .wav
 - `interface/armazem-wavetables.js` — guarda as wavetables importadas no aparelho (IndexedDB)
 - `importar-wav.js` — lê arquivos .wav e divide em ciclos (frames)

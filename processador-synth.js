@@ -25,6 +25,10 @@ const UNISON_MAXIMO = 8; // escolha máxima no app (decisão do dono, 27/09/2026
 // Opções do gerente de vozes no C++ (mesma ordem do enum G_... em motor.cpp)
 const GERENTE = { modo: 0, vozes: 1, legato: 2, glide: 3, glideSempre: 4 };
 
+// Som novo do One Shot: quantos números são copiados para o C++ por bloco (256 KB: leve até no
+// celular; 10 s de som estéreo chegam em ~0,1 s)
+const AMOSTRAS_POR_BLOCO = 65536;
+
 // Soft clipper (no C++): a partir de -1 dB ele começa a arredondar os picos
 const LIMIAR_CLIPPER = 0.891;
 
@@ -303,6 +307,7 @@ class ProcessadorSynth extends AudioWorkletProcessor {
     this.ruidoTail = 0; // soltura própria, em segundos (0 = a do ENV 1)
     this.amostras = new Map(); // sons recebidos da tela (id → endereço no C++)
     this.amostrasSoltas = []; // substituídos/esquecidos: apagados quando nenhuma nota usa
+    this.copias = []; // sons sendo copiados para o C++ aos poucos: { id, copia }
     this.ruidoTrack = false; // a velocidade (altura) acompanha a nota?
     this.ruidoPitch = 0; // semitons (-24 a +24): mais rápido = mais brilhante
     this.ruidoUnico = true; // só a nota mais recente toca ruído (acordes: 1 ruído só)
@@ -410,18 +415,20 @@ class ProcessadorSynth extends AudioWorkletProcessor {
       case 'amostra': {
         // Som do One Shot (montado por dsp/amostras.js): vem uma vez só; o C++ guarda uma cópia.
         // Para tocar, a opção ruidoTipo recebe o id dele (pode chegar antes ou depois).
-        const endereco = this.ponte.guardarAmostra(msg.amostra);
-        if (!endereco) {
-          this.port.postMessage({ tipo: 'amostraFalhou', id: msg.amostra.id });
+        const { id } = msg.amostra;
+        this.cancelarCopia(id);
+        const copia = this.ponte.comecarAmostra(msg.amostra);
+        if (!copia) {
+          this.port.postMessage({ tipo: 'amostraFalhou', id });
           break;
         }
-        const antiga = this.amostras.get(msg.amostra.id);
-        if (antiga) this.amostrasSoltas.push(antiga); // substituído
-        this.amostras.set(msg.amostra.id, endereco);
-        this.escreverOneShot();
+        this.copias.push({ id, copia });
+        // Sem notas tocando: copia tudo já (a próxima nota já usa o som)
+        if (c.vozesTocando() === 0) this.copiarAmostras(Infinity);
         break;
       }
       case 'esquecerAmostra':
+        this.cancelarCopia(msg.id);
         if (this.amostras.has(msg.id)) this.amostrasSoltas.push(this.amostras.get(msg.id));
         this.amostras.delete(msg.id);
         this.escreverOneShot();
@@ -468,6 +475,22 @@ class ProcessadorSynth extends AudioWorkletProcessor {
         this.efeitos[msg.id]?.definir(msg.ajustes);
         break;
     }
+  }
+
+  // Sons do One Shot chegando: copia mais um pedaço; o que ficou inteiro passa a valer
+  copiarAmostras(maximo) {
+    while (this.copias.length && this.ponte.copiarAmostra(this.copias[0].copia, maximo)) {
+      const { id, copia } = this.copias.shift();
+      if (this.amostras.has(id)) this.amostrasSoltas.push(this.amostras.get(id)); // substituído
+      this.amostras.set(id, copia.endereco);
+      this.escreverOneShot();
+      if (maximo !== Infinity) break; // (um por bloco)
+    }
+  }
+
+  cancelarCopia(id) {
+    for (const p of this.copias) if (p.id === id) this.amostrasSoltas.push(p.copia.endereco);
+    this.copias = this.copias.filter((p) => p.id !== id);
   }
 
   // Ajustes de uma fonte de modulação (LFO: forma, rate, modo; ENV: A, D, S, R; Macro: valor).
@@ -647,6 +670,7 @@ class ProcessadorSynth extends AudioWorkletProcessor {
 
     if (consertos) this.avisarConsertos(consertos);
     if (this.tabelasSoltas.length) this.liberarTabelas();
+    if (this.copias.length) this.copiarAmostras(AMOSTRAS_POR_BLOCO);
     // Sons do One Shot soltos: o C++ só apaga os que nenhuma nota está tocando
     if (this.amostrasSoltas.length) this.amostrasSoltas = this.amostrasSoltas.filter((a) => !ponte.c.apagarAmostra(a));
     this.vigiarClipper();

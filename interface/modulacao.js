@@ -55,14 +55,14 @@ export const NOMES_DESTINOS = {
   warpOscC: 'Warp C',
   cutoff: 'Cutoff 1',
   resonancia: 'Reso 1',
-  ruido: 'Ruído',
+  ruido: 'One Shot',
   cutoff2: 'Cutoff 2',
   resonancia2: 'Reso 2',
   rateLfo1: 'Rate LFO 1',
   rateLfo2: 'Rate LFO 2',
   rateLfo3: 'Rate LFO 3',
-  ruidoPitch: 'Pitch Ruído',
-  ruidoDuracao: 'Duração Ruído',
+  ruidoPitch: 'Pitch One Shot',
+  ruidoDuracao: 'Tail One Shot',
 };
 
 const QUANTIDADE_INICIAL = 0.5; // +50% ao criar uma ligação
