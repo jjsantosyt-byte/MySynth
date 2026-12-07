@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "EP Keys",
+      "categoria": "Keys",
+      "som": {
+        "parametros": {"wtPos": 0, "detune": 0, "warpOsc": 0.08, "wtPosB": 0, "ataque": 0.002, "decaimento": 2.5, "sustentacao": 0, "soltura": 0.4},
+        "opcoes": {"wavetable": "basica", "warpModoOsc": "fmB", "unison": 1, "wavetableB": "basica", "oscBLigado": false, "modo": "poly"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.6, "sustentacao": 0.1, "soltura": 0.3}},
+        "ligacoes": [{"fonte": "env2", "destino": "warpOsc", "quantidade": 0.25}],
+        "efeitos": {"compressor": {"ligado": true, "threshold": -20, "ratio": 3}, "chorus": {"ligado": true, "rate": 0.6, "depth": 0.4, "mix": 0.35}, "reverb": {"ligado": true, "mix": 0.18}}
+      }
+    }
+  ]
+}

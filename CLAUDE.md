@@ -411,6 +411,8 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
        desenhado "Sidechain" a 2 Hz no Nível A/B) e Sync Lead (Lead; ENV 2 → Warp Sync) → 39 presets.
        round 2 APROVADO (nomes do dono): Pulse Bass (Baixo; PWM + sub B −1 oct), Metallic Pad (Pad;
        Harmônicos + Sync, phaser) e Gritty Keys (Keys; triângulo, wow no Fine, chiado pink) → 42 presets.
+       round 3 APROVADO: EP Keys (Keys; FM ← B com ENV 2), Marimba (Pluck; B +2 oct com ENV 2 curto) e
+       Sync Pluck (Pluck; wavetable Sync, ENV 2 → WT Pos) → 45 presets.
        Demos gravadas tocando o piano roll do próprio app num Chrome sem tela (playwright).
      Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar
      tocando (7c), tocar 1 vez sem loop, avisar notas sobrepostas.

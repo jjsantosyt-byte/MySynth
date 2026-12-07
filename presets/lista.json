@@ -52,7 +52,10 @@
     "Sync Lead.synth",
     "Pulse Bass.synth",
     "Metallic Pad.synth",
-    "Gritty Keys.synth"
+    "Gritty Keys.synth",
+    "EP Keys.synth",
+    "Marimba.synth",
+    "Sync Pluck.synth"
   ],
   "usuario": []
 }

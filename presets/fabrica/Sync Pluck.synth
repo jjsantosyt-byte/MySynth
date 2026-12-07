@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Sync Pluck",
+      "categoria": "Pluck",
+      "som": {
+        "parametros": {"wtPos": 0.15, "detune": 0.15, "ataque": 0.001, "decaimento": 0.5, "sustentacao": 0, "soltura": 0.4},
+        "opcoes": {"wavetable": "sync", "unison": 4, "modo": "poly"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.25, "sustentacao": 0, "soltura": 0.2}},
+        "ligacoes": [{"fonte": "env2", "destino": "wtPos", "quantidade": 0.7}],
+        "efeitos": {"delay": {"ligado": true, "tempo": 0.265, "feedback": 0.35, "mix": 0.22, "pingpong": true}, "reverb": {"ligado": true, "mix": 0.25}, "eq": {"ligado": true, "saida": 8}}
+      }
+    }
+  ]
+}
