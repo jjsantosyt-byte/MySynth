@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Pulse Bass",
+      "categoria": "Baixo",
+      "som": {
+        "parametros": {"wtPos": 0.3, "detune": 0, "cutoff": 700, "resonancia": 0.2, "ataque": 0.003, "decaimento": 0.4, "sustentacao": 0.7, "soltura": 0.1, "wtPosB": 0, "nivelOscB": 0.6},
+        "opcoes": {"wavetable": "pwm", "filtroLigado": true, "filtroTipo": "lp12", "modo": "mono", "unison": 1, "wavetableB": "basica", "oscBLigado": true, "oitavaOscB": -1, "unisonB": 1},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.18, "sustentacao": 0, "soltura": 0.1}, "lfo1": {"forma": "triangulo", "rate": 0.4, "modo": "livre"}},
+        "ligacoes": [{"fonte": "env2", "destino": "cutoff", "quantidade": 0.3}, {"fonte": "lfo1", "destino": "wtPos", "quantidade": 0.15}],
+        "efeitos": {"saturacao": {"ligado": true, "tipo": "fita", "drive": 0.4, "tom": 1, "mix": 1}, "compressor": {"ligado": true, "ganho": 3}}
+      }
+    }
+  ]
+}

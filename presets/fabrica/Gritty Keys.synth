@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Gritty Keys",
+      "categoria": "Keys",
+      "som": {
+        "parametros": {"wtPos": 0.3333333333333333, "detune": 0, "cutoff": 1800, "resonancia": 0.1, "ataque": 0.004, "decaimento": 1.2, "sustentacao": 0.35, "soltura": 0.35, "ruido": 0.06},
+        "opcoes": {"wavetable": "basica", "unison": 1, "filtroLigado": true, "filtroTipo": "lp12", "modo": "poly", "ruidoLigado": true, "ruidoTipo": "pink", "ruidoModo": "loop", "ruidoUnico": true},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.5, "sustentacao": 0.2, "soltura": 0.3}, "lfo1": {"forma": "seno", "rate": 0.6, "modo": "livre"}},
+        "ligacoes": [{"fonte": "env2", "destino": "cutoff", "quantidade": 0.2}, {"fonte": "lfo1", "destino": "fineOsc", "quantidade": 0.04}],
+        "efeitos": {"saturacao": {"ligado": true, "tipo": "fita", "drive": 0.5, "tom": 0.55, "mix": 1}, "chorus": {"ligado": true, "rate": 0.4, "depth": 0.3, "mix": 0.25}, "reverb": {"ligado": true, "mix": 0.2}}
+      }
+    }
+  ]
+}

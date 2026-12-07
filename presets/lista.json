@@ -49,7 +49,10 @@
     "Snare.synth",
     "Acid 303.synth",
     "Pump Pad.synth",
-    "Sync Lead.synth"
+    "Sync Lead.synth",
+    "Pulse Bass.synth",
+    "Metallic Pad.synth",
+    "Gritty Keys.synth"
   ],
   "usuario": []
 }

@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Metallic Pad",
+      "categoria": "Pad",
+      "som": {
+        "parametros": {"wtPos": 0.25, "detune": 0.1, "wtPosB": 0.3, "nivelOscB": 0.35, "ataque": 1.2, "decaimento": 1, "sustentacao": 1, "soltura": 2.5},
+        "opcoes": {"wavetable": "harmonicos", "unison": 4, "wavetableB": "sync", "oscBLigado": true, "oitavaOscB": 1, "unisonB": 2, "modo": "poly"},
+        "fontes": {"lfo1": {"forma": "triangulo", "rate": 0.08, "modo": "livre"}, "lfo2": {"forma": "seno", "rate": 0.11, "modo": "livre"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "wtPos", "quantidade": 0.25}, {"fonte": "lfo2", "destino": "wtPosB", "quantidade": 0.3}],
+        "efeitos": {"phaser": {"ligado": true, "rate": 0.15, "depth": 0.6, "feedback": 0.4, "mix": 0.35}, "eq": {"ligado": true, "agudo": -2}, "reverb": {"ligado": true, "tamanho": 0.7, "mix": 0.45, "predelay": 0.03, "brilho": 0.7}}
+      }
+    }
+  ]
+}
