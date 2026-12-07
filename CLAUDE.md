@@ -414,6 +414,7 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
        round 3 APROVADO: EP Keys (Keys; FM ← B com ENV 2), Marimba (Pluck; B +2 oct com ENV 2 curto) e
        Sync Pluck (Pluck; wavetable Sync, ENV 2 → WT Pos) → 45 presets.
        round 4 APROVADO: Glide Pulse (Lead), Laser Zap (FX) e Wind (FX) → 48 presets.
+       round 5 APROVADO: Growl Bass (Baixo), Chip Lead (Lead) e Kalimba (Pluck) → 51 presets.
        META DO DONO (07/12/2026): 10 por categoria (Lead, Pluck, Keys, Pad, Baixo); FX e Outros só 5.
        Demos gravadas tocando o piano roll do próprio app num Chrome sem tela (playwright).
      Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar

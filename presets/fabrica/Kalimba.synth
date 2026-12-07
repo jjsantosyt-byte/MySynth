@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Kalimba",
+      "categoria": "Pluck",
+      "som": {
+        "parametros": {"wtPos": 0, "detune": 0, "warpOsc": 0.05, "wtPosB": 0, "ataque": 0.001, "decaimento": 0.9, "sustentacao": 0, "soltura": 0.5},
+        "opcoes": {"wavetable": "basica", "warpModoOsc": "fmB", "unison": 1, "wavetableB": "basica", "oscBLigado": false, "oitavaOscB": 2, "semiOscB": 4, "modo": "poly"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.08, "sustentacao": 0, "soltura": 0.1}},
+        "ligacoes": [{"fonte": "env2", "destino": "warpOsc", "quantidade": 0.3}],
+        "efeitos": {"reverb": {"ligado": true, "tamanho": 0.3, "mix": 0.25}}
+      }
+    }
+  ]
+}

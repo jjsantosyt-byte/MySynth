@@ -58,7 +58,10 @@
     "Sync Pluck.synth",
     "Glide Pulse.synth",
     "Laser Zap.synth",
-    "Wind.synth"
+    "Wind.synth",
+    "Growl Bass.synth",
+    "Chip Lead.synth",
+    "Kalimba.synth"
   ],
   "usuario": []
 }

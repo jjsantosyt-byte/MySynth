@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Chip Lead",
+      "categoria": "Lead",
+      "som": {
+        "parametros": {"wtPos": 0.4, "detune": 0, "ataque": 0.001, "decaimento": 0.2, "sustentacao": 0.8, "soltura": 0.05},
+        "opcoes": {"wavetable": "pwm", "unison": 1, "modo": "mono", "legato": false},
+        "fontes": {"lfo1": {"forma": "seno", "rate": 6.5, "modo": "retrig"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "fineOsc", "quantidade": 0.05}],
+        "efeitos": {"delay": {"ligado": true, "tempo": 0.25, "feedback": 0.3, "mix": 0.18}, "reverb": {"ligado": true, "mix": 0.12}, "eq": {"ligado": true, "saida": 3.0}}
+      }
+    }
+  ]
+}

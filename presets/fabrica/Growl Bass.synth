@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Growl Bass",
+      "categoria": "Baixo",
+      "som": {
+        "parametros": {"wtPos": 0.3, "detune": 0.08, "wtPosB": 0, "nivelOscB": 0.6, "cutoff": 1200, "resonancia": 0.3, "ataque": 0.003, "decaimento": 0.4, "sustentacao": 0.85, "soltura": 0.08},
+        "opcoes": {"wavetable": "formante", "unison": 2, "wavetableB": "basica", "oscBLigado": true, "oitavaOscB": -1, "unisonB": 1, "filtroLigado": true, "filtroTipo": "lp24", "modo": "mono", "legato": true},
+        "fontes": {"lfo1": {"forma": "seno", "rate": 4, "modo": "retrig"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "wtPos", "quantidade": 0.5}, {"fonte": "lfo1", "destino": "cutoff", "quantidade": 0.25}],
+        "efeitos": {"distorcao": {"ligado": true, "tipo": "dura", "drive": 0.5, "tom": 0.6, "mix": 1}, "compressor": {"ligado": true, "ganho": 3.0}}
+      }
+    }
+  ]
+}
