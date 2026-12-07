@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Bubble Pluck",
+      "categoria": "Pluck",
+      "som": {
+        "parametros": {"wtPos": 0.6666666666666666, "detune": 0, "cutoff": 700, "resonancia": 0.6, "ataque": 0.001, "decaimento": 0.25, "sustentacao": 0, "soltura": 0.15},
+        "opcoes": {"wavetable": "basica", "unison": 1, "filtroLigado": true, "filtroTipo": "bp", "modo": "poly"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.12, "sustentacao": 0, "soltura": 0.1}},
+        "ligacoes": [{"fonte": "env2", "destino": "cutoff", "quantidade": 0.5}],
+        "efeitos": {"delay": {"ligado": true, "tempo": 0.19, "feedback": 0.4, "mix": 0.25, "pingpong": true}, "reverb": {"ligado": true, "mix": 0.2}, "eq": {"ligado": true, "saida": 12.0}, "compressor": {"ligado": true, "threshold": -20.0, "ratio": 3.0, "ganho": 1.5, "mix": 1.0}}
+      }
+    }
+  ]
+}

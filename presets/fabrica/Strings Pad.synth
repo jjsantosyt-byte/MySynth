@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Strings Pad",
+      "categoria": "Pad",
+      "som": {
+        "parametros": {"wtPos": 0.6666666666666666, "detune": 0.14, "cutoff": 3200, "resonancia": 0.1, "ataque": 0.5, "decaimento": 1, "sustentacao": 0.9, "soltura": 1.2},
+        "opcoes": {"wavetable": "basica", "unison": 7, "filtroLigado": true, "filtroTipo": "lp12", "modo": "poly"},
+        "fontes": {"lfo1": {"forma": "seno", "rate": 5, "modo": "retrig"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "fineOsc", "quantidade": 0.025}],
+        "efeitos": {"eq": {"ligado": true, "grave": -3}, "chorus": {"ligado": true, "mix": 0.4, "depth": 0.6}, "reverb": {"ligado": true, "tamanho": 0.55, "mix": 0.4}}
+      }
+    }
+  ]
+}

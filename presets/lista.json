@@ -64,7 +64,10 @@
     "Kalimba.synth",
     "Organ Bass.synth",
     "Vocal Lead.synth",
-    "Harp Pluck.synth"
+    "Harp Pluck.synth",
+    "Strings Pad.synth",
+    "Toy Piano.synth",
+    "Bubble Pluck.synth"
   ],
   "usuario": []
 }

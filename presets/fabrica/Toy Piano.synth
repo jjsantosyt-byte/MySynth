@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Toy Piano",
+      "categoria": "Keys",
+      "som": {
+        "parametros": {"wtPos": 0, "detune": 0, "warpOsc": 0.12, "wtPosB": 0, "ataque": 0.001, "decaimento": 0.7, "sustentacao": 0, "soltura": 0.3},
+        "opcoes": {"wavetable": "basica", "warpModoOsc": "fmB", "unison": 1, "wavetableB": "basica", "oscBLigado": false, "oitavaOscB": 1, "semiOscB": 7, "modo": "poly"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.25, "sustentacao": 0, "soltura": 0.2}},
+        "ligacoes": [{"fonte": "env2", "destino": "warpOsc", "quantidade": 0.2}],
+        "efeitos": {"eq": {"ligado": true, "agudo": 2, "saida": 1.0}, "reverb": {"ligado": true, "mix": 0.15}}
+      }
+    }
+  ]
+}

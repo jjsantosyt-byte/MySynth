@@ -416,6 +416,8 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
        round 4 APROVADO: Glide Pulse (Lead), Laser Zap (FX) e Wind (FX) → 48 presets.
        round 5 APROVADO: Growl Bass (Baixo), Chip Lead (Lead) e Kalimba (Pluck) → 51 presets.
        round 6 APROVADO: Organ Bass (Baixo), Vocal Lead (Lead) e Harp Pluck (Pluck) → 54 presets.
+       round 7 RECUSADO pelo dono (não usar de novo): Dark Pad, Clav e Chord Stab.
+       round 8 APROVADO: Strings Pad (Pad), Toy Piano (Keys) e Bubble Pluck (Pluck) → 57 presets.
        META DO DONO (07/12/2026): 10 por categoria (Lead, Pluck, Keys, Pad, Baixo); FX e Outros só 5.
        Demos gravadas tocando o piano roll do próprio app num Chrome sem tela (playwright).
      Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar
