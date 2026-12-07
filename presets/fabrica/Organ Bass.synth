@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Organ Bass",
+      "categoria": "Baixo",
+      "som": {
+        "parametros": {"wtPos": 0, "detune": 0, "wtPosB": 0, "nivelOscB": 0.5, "wtPosC": 0, "nivelOscC": 0.25, "ataque": 0.002, "decaimento": 0.25, "sustentacao": 0.7, "soltura": 0.05},
+        "opcoes": {"wavetable": "basica", "unison": 1, "wavetableB": "basica", "oscBLigado": true, "oitavaOscB": 1, "unisonB": 1, "wavetableC": "basica", "oscCLigado": true, "oitavaOscC": 2, "unisonC": 1, "modo": "mono"},
+        "fontes": {},
+        "ligacoes": [],
+        "efeitos": {"saturacao": {"ligado": true, "tipo": "valvula", "drive": 0.35, "tom": 1, "mix": 1}, "compressor": {"ligado": true, "ganho": 2.0}}
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Harp Pluck",
+      "categoria": "Pluck",
+      "som": {
+        "parametros": {"wtPos": 0.3333333333333333, "detune": 0, "wtPosB": 0, "nivelOscB": 0.3, "cutoff": 1500, "resonancia": 0.1, "ataque": 0.001, "decaimento": 1.6, "sustentacao": 0, "soltura": 1.2},
+        "opcoes": {"wavetable": "basica", "unison": 1, "wavetableB": "basica", "oscBLigado": true, "oitavaOscB": 1, "unisonB": 1, "filtroLigado": true, "filtroTipo": "lp12", "modo": "poly"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.3, "sustentacao": 0, "soltura": 0.3}},
+        "ligacoes": [{"fonte": "env2", "destino": "cutoff", "quantidade": 0.35}],
+        "efeitos": {"reverb": {"ligado": true, "tamanho": 0.45, "mix": 0.3}}
+      }
+    }
+  ]
+}

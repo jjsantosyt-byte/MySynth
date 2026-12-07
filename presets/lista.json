@@ -61,7 +61,10 @@
     "Wind.synth",
     "Growl Bass.synth",
     "Chip Lead.synth",
-    "Kalimba.synth"
+    "Kalimba.synth",
+    "Organ Bass.synth",
+    "Vocal Lead.synth",
+    "Harp Pluck.synth"
   ],
   "usuario": []
 }

@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Vocal Lead",
+      "categoria": "Lead",
+      "som": {
+        "parametros": {"wtPos": 0, "detune": 0.06, "ataque": 0.01, "decaimento": 0.5, "sustentacao": 0.9, "soltura": 0.25},
+        "opcoes": {"wavetable": "formante", "unison": 2, "modo": "mono", "legato": true, "glide": 0.08},
+        "fontes": {"lfo1": {"forma": "triangulo", "rate": 0.25, "modo": "livre"}, "lfo2": {"forma": "seno", "rate": 5, "modo": "retrig"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "wtPos", "quantidade": 0.9}, {"fonte": "lfo2", "destino": "fineOsc", "quantidade": 0.04}],
+        "efeitos": {"chorus": {"ligado": true, "mix": 0.3}, "delay": {"ligado": true, "tempo": 0.3, "feedback": 0.3, "mix": 0.18}, "reverb": {"ligado": true, "mix": 0.2}, "eq": {"ligado": true, "saida": 3.0}}
+      }
+    }
+  ]
+}
