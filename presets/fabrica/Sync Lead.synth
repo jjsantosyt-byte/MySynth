@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Sync Lead",
+      "categoria": "Lead",
+      "som": {
+        "parametros": {"wtPos": 0.6666666666666666, "detune": 0.12, "warpOsc": 0.2, "cutoff": 6000, "resonancia": 0.1, "ataque": 0.003, "decaimento": 0.5, "sustentacao": 0.85, "soltura": 0.2},
+        "opcoes": {"wavetable": "basica", "warpModoOsc": "sync", "unison": 3, "filtroLigado": true, "filtroTipo": "lp12", "modo": "mono", "legato": true, "glide": 0.05},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.6, "sustentacao": 0.25, "soltura": 0.3}},
+        "ligacoes": [{"fonte": "env2", "destino": "warpOsc", "quantidade": 0.55}],
+        "efeitos": {"delay": {"ligado": true, "tempo": 0.33, "feedback": 0.35, "mix": 0.2, "pingpong": true}, "reverb": {"ligado": true, "tamanho": 0.35, "mix": 0.18}, "eq": {"ligado": true, "saida": 5}}
+      }
+    }
+  ]
+}

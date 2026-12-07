@@ -406,6 +406,10 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      - (07/12/2026, ANOTADO, ainda NÃO fazer) BOTÃO DE CONFIGURAÇÕES do piano roll (engrenagem): abre
        um painel com Grade (sai da barra), Key (tônica + escala), "Snap to scale" (criar/mover nota
        gruda nas notas da escala) e "Scale highlighting" (linhas da escala destacadas na grade).
+     PRESETS NOVOS feitos pelo Claude (07/12/2026, em rounds de 3 com demo em áudio; o dono escolhe):
+       round 1 APROVADO: Acid 303 (Baixo; Macro 1 = Cutoff, Macro 2 = Reso), Pump Pad (Pad; LFO 1
+       desenhado "Sidechain" a 2 Hz no Nível A/B) e Sync Lead (Lead; ENV 2 → Warp Sync) → 39 presets.
+       Demos gravadas tocando o piano roll do próprio app num Chrome sem tela (playwright).
      Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar
      tocando (7c), tocar 1 vez sem loop, avisar notas sobrepostas.
    PRÓXIMO: o dono decide.

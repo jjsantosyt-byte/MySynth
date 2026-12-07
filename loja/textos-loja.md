@@ -39,7 +39,7 @@ PARA TOCAR
 • Desfazer e refazer qualquer mudança no som
 
 PRESETS
-• 36 presets de fábrica: leads, plucks, keys, pads, efeitos, percussão e baixos
+• 39 presets de fábrica: leads, plucks, keys, pads, efeitos, percussão e baixos
 • Salve os seus, exporte e importe arquivos .synth (as wavetables importadas vão junto)
 
 MAIS
@@ -86,7 +86,7 @@ PLAYING
 • Undo and redo any change to the sound
 
 PRESETS
-• 36 factory presets: leads, plucks, keys, pads, FX, drums and basses
+• 39 factory presets: leads, plucks, keys, pads, FX, drums and basses
 • Save your own, export and import .synth files (imported wavetables go along)
 
 AND MORE

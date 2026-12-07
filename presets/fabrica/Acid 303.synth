@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Acid 303",
+      "categoria": "Baixo",
+      "som": {
+        "parametros": {"wtPos": 0.6666666666666666, "detune": 0, "cutoff": 280, "resonancia": 0.72, "ataque": 0.002, "decaimento": 0.35, "sustentacao": 0.5, "soltura": 0.06},
+        "opcoes": {"wavetable": "basica", "filtroLigado": true, "filtroTipo": "lp24", "modo": "mono", "legato": true, "unison": 1, "glide": 0.07},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.22, "sustentacao": 0, "soltura": 0.1}},
+        "ligacoes": [{"fonte": "env2", "destino": "cutoff", "quantidade": 0.45}, {"fonte": "macro1", "destino": "cutoff", "quantidade": 0.35}, {"fonte": "macro2", "destino": "resonancia", "quantidade": 0.25}],
+        "efeitos": {"distorcao": {"ligado": true, "tipo": "valvula", "drive": 0.5, "tom": 0.7, "mix": 1}, "delay": {"ligado": true, "tempo": 0.265, "feedback": 0.3, "mix": 0.15, "pingpong": true}}
+      }
+    }
+  ]
+}

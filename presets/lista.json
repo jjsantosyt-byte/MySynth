@@ -46,7 +46,10 @@
     "Hi-Hat.synth",
     "Kick.synth",
     "Choir Pad.synth",
-    "Snare.synth"
+    "Snare.synth",
+    "Acid 303.synth",
+    "Pump Pad.synth",
+    "Sync Lead.synth"
   ],
   "usuario": []
 }

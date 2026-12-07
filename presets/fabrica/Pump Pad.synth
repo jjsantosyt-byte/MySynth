@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Pump Pad",
+      "categoria": "Pad",
+      "som": {
+        "parametros": {"wtPos": 0.6666666666666666, "detune": 0.18, "wtPosB": 0.6666666666666666, "detuneB": 0.12, "nivelOscB": 0.6, "cutoff": 3500, "resonancia": 0.1, "ataque": 0.05, "decaimento": 0.5, "sustentacao": 1, "soltura": 0.6},
+        "opcoes": {"wavetable": "basica", "unison": 6, "wavetableB": "basica", "oscBLigado": true, "oitavaOscB": -1, "unisonB": 4, "filtroLigado": true, "filtroTipo": "lp24", "modo": "poly"},
+        "fontes": {"lfo1": {"forma": "desenho", "rate": 2, "modo": "retrig", "pontos": [[0, -1, -0.8], [0.6, 1, 0], [1, 1, 0]]}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "nivelOsc", "quantidade": 0.75}, {"fonte": "lfo1", "destino": "nivelOscB", "quantidade": 0.75}],
+        "efeitos": {"chorus": {"ligado": true, "mix": 0.3}, "eq": {"ligado": true, "grave": -3}, "reverb": {"ligado": true, "tamanho": 0.45, "mix": 0.3}}
+      }
+    }
+  ]
+}
