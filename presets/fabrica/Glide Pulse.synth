@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Glide Pulse",
+      "categoria": "Lead",
+      "som": {
+        "parametros": {"wtPos": 0.2, "detune": 0, "cutoff": 4000, "resonancia": 0.15, "ataque": 0.01, "decaimento": 0.5, "sustentacao": 0.9, "soltura": 0.25},
+        "opcoes": {"wavetable": "pwm", "unison": 1, "filtroLigado": true, "filtroTipo": "lp12", "modo": "mono", "legato": true, "glide": 0.15, "glideSempre": true},
+        "fontes": {"lfo1": {"forma": "seno", "rate": 0.3, "modo": "livre"}, "lfo2": {"forma": "seno", "rate": 5.5, "modo": "retrig"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "wtPos", "quantidade": 0.35}, {"fonte": "lfo2", "destino": "fineOsc", "quantidade": 0.06}],
+        "efeitos": {"chorus": {"ligado": true, "mix": 0.35}, "delay": {"ligado": true, "tempo": 0.4, "feedback": 0.3, "mix": 0.2}, "reverb": {"ligado": true, "mix": 0.2}, "eq": {"ligado": true, "saida": -3}}
+      }
+    }
+  ]
+}

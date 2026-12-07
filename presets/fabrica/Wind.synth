@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Wind",
+      "categoria": "FX",
+      "som": {
+        "parametros": {"ruido": 0.8, "cutoff": 900, "resonancia": 0.55, "ataque": 1.5, "decaimento": 1, "sustentacao": 1, "soltura": 2.5},
+        "opcoes": {"oscLigado": false, "ruidoLigado": true, "ruidoTipo": "pink", "ruidoModo": "loop", "ruidoUnico": true, "filtroLigado": true, "filtroTipo": "bp", "rotaRuido": "f1", "modo": "poly"},
+        "fontes": {"lfo1": {"forma": "seno", "rate": 0.09, "modo": "livre"}, "lfo2": {"forma": "triangulo", "rate": 0.13, "modo": "livre"}},
+        "ligacoes": [{"fonte": "lfo1", "destino": "cutoff", "quantidade": 0.25}, {"fonte": "lfo2", "destino": "resonancia", "quantidade": 0.2}],
+        "efeitos": {"reverb": {"ligado": true, "tamanho": 0.6, "mix": 0.35}, "eq": {"ligado": true, "saida": 10}}
+      }
+    }
+  ]
+}

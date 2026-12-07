@@ -1,0 +1,17 @@
+{
+  "app": "MySynth",
+  "versao": 2,
+  "presets": [
+    {
+      "nome": "Laser Zap",
+      "categoria": "FX",
+      "som": {
+        "parametros": {"wtPos": 1, "detune": 0, "ataque": 0.001, "decaimento": 0.3, "sustentacao": 0, "soltura": 0.2},
+        "opcoes": {"wavetable": "basica", "unison": 1, "modo": "mono"},
+        "fontes": {"env2": {"ataque": 0, "decaimento": 0.18, "sustentacao": 0, "soltura": 0.1}},
+        "ligacoes": [{"fonte": "env2", "destino": "semiOsc", "quantidade": 1.0}],
+        "efeitos": {"delay": {"ligado": true, "tempo": 0.12, "feedback": 0.55, "mix": 0.3, "pingpong": true}, "reverb": {"ligado": true, "mix": 0.2}, "eq": {"ligado": true, "saida": 6}}
+      }
+    }
+  ]
+}

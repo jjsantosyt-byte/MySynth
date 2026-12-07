@@ -55,7 +55,10 @@
     "Gritty Keys.synth",
     "EP Keys.synth",
     "Marimba.synth",
-    "Sync Pluck.synth"
+    "Sync Pluck.synth",
+    "Glide Pulse.synth",
+    "Laser Zap.synth",
+    "Wind.synth"
   ],
   "usuario": []
 }
