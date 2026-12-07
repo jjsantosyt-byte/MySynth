@@ -395,6 +395,17 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
        (hoje o motor C++ é UM synth: precisaria de várias instâncias ou "canais").
      - EXPORTAR PARA MIDI (.mid): baixar as notas do piano roll como arquivo MIDI para abrir no FL
        Studio e em outras DAWs (BPM junto). Não mexe no motor; só a tela monta o arquivo.
+     - (07/12/2026, ANOTADO a pedido do dono, ainda NÃO fazer) MÚSICA DE EXEMPLO na 1ª vez: o loop
+       que ele mostrou num print (4 compassos, 113 BPM, acordes em Si maior com cromatismos) vem
+       pronto SÓ na primeira vez que abrir o piano roll (sem nada guardado). Transcrição do print
+       [início, duração, nota] em tempos: [0,3.5,64] [0.5,3.5,68] [0.75,3.5,71] [0.75,3.5,75]
+       [1.5,2.5,78] [4,1.5,77] [4,3.5,63] [4.5,2,73] [4.75,1.75,70] [5,2.75,67] [6,2,77] [7,1,73]
+       [7,0.75,70] [8,4,61] [8.25,3.25,68] [8.5,3.25,71] [8.75,3.25,75] [9.5,2,64] [12,2,76]
+       [12,2,73] [12,2,69] [12,2,66] [13,1,71] [14,2,75] [14,2,69] [14,2,66] [14,2,59]
+       (conferir com o dono antes; notas fora do print podem faltar).
+     - (07/12/2026, ANOTADO, ainda NÃO fazer) BOTÃO DE CONFIGURAÇÕES do piano roll (engrenagem): abre
+       um painel com Grade (sai da barra), Key (tônica + escala), "Snap to scale" (criar/mover nota
+       gruda nas notas da escala) e "Scale highlighting" (linhas da escala destacadas na grade).
      Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar
      tocando (7c), tocar 1 vez sem loop, avisar notas sobrepostas.
    PRÓXIMO: o dono decide.
