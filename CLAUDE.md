@@ -544,6 +544,12 @@ Pitch, Início, Tail, Loop, Track, Nota base, "1 som" (desligado nos sons gravad
     arrumação. 852×340 e 800×360 conferidos por imagem. FALTA: ouvir e importar no celular, abrir
     sem internet de verdade, .mp3 e rodar o preparar.sh.
 
+**ROTA F1+F2 PARALELO (dezembro/2026, motor versão 12, em teste):** a rota "F2→F1" saiu (os
+filtros são lineares: soava igual à F1→F2) e no lugar entrou 'fp' = "F1+F2": o som passa pelos 2
+filtros ao mesmo tempo e sai a MÉDIA dos dois (com os 2 desligados, mesmo volume das outras rotas).
+C++: `Rota.paralelo` (rota 3). Ordem do botão: F1 → F2 → F1→F2 → F1+F2. Presets/arquivos antigos
+com 'f21' viram 'f12' (`aplicarSom` no principal.js; ponte.js também manda f21 como 2).
+
 **REVISÃO DA TELA DEITADO 800×360 / 640×360 (29/09/2026, R1–R7 aprovados pelo dono, em teste).**
 Bloco "CELULAR DEITADO ESTREITO" no fim do estilo.css: "médio" = deitado até 840 px de largura;
 "menor" = deitado até 700 px. O iPhone (852) NÃO muda (só as setas das Vozes, maiores).

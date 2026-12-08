@@ -60,7 +60,8 @@ export const EFEITOS_NO_MOTOR = {
   reverb: { numero: 9, campos: ['ligado', 'tamanho', 'brilho', 'mix', 'predelay', 'lowcut', 'width'] },
 };
 // Rotas de filtro → número no C++
-export const ROTAS = { f1: 0, f2: 1, f12: 2, f21: 3 };
+// 'f21' (2 → 1, antigo) soava igual ao 1 → 2 (os filtros são lineares): vira o 1 → 2
+export const ROTAS = { f1: 0, f2: 1, f12: 2, fp: 3, f21: 2 };
 
 export class Ponte {
   // "destinos" = quantos destinos de modulação existem (DESTINOS_MOD.length)

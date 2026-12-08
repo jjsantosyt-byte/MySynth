@@ -1287,7 +1287,7 @@ constexpr int MIN_LOOP = 512;          // pontos: o menor loop possível (Iníci
 
 // ---------- Mesa: ajustes da voz (o JS escreve por bloco) ----------
 enum CampoVoz {
-  V_ROTA_A, V_ROTA_B, V_ROTA_C, V_ROTA_RUIDO, // rotas: 0 = F1, 1 = F2, 2 = F1→F2, 3 = F2→F1
+  V_ROTA_A, V_ROTA_B, V_ROTA_C, V_ROTA_RUIDO, // rotas: 0 = F1, 1 = F2, 2 = F1→F2, 3 = F1+F2 (paralelo)
   V_RUIDO_LIGADO, V_RUIDO_TIPO, V_RUIDO_NIVEL, V_RUIDO_MODO, V_RUIDO_DURACAO, V_RUIDO_TRACK,
   V_RUIDO_PITCH, V_RUIDO_UNICO,
   V_QTD_CORTES1, V_QTD_RESOS1, V_QTD_CORTES2, V_QTD_RESOS2, // 1 valor ou 1 por amostra
@@ -1321,6 +1321,7 @@ struct Etapa {
 };
 struct Rota {
   int qtdEtapas;
+  bool paralelo; // F1+F2: o som passa pelos 2 filtros ao mesmo tempo e sai a média dos dois
   Etapa etapas[2];
   double somaE[BLOCO], somaD[BLOCO]; // "caixa": as fontes desta rota somam aqui
   bool usada;
@@ -1341,7 +1342,7 @@ struct Voz {
   bool modNova;   // ainda não tem "pedaço anterior"
   bool modZerada; // mod e modAnterior todos em zero
 
-  // f1, f2, f12 (1 → 2), f21 (2 → 1); as 4 últimas são iguais, só para o One Shot com Tail
+  // f1, f2, f12 (1 → 2), fp (1 + 2, paralelo); as 4 últimas são iguais, só para o One Shot com Tail
   // (o volume delas é o "envTail", não o ENV 1)
   Rota rotas[8];
   int usadas[8];  // rotas com som neste bloco, na ordem em que foram usadas
@@ -1374,10 +1375,11 @@ struct Voz {
     for (int d = 0; d < MAX_DESTINOS; d++) modAlvo[d] = mod[d] = modAnterior[d] = 0;
     modNova = true;
     modZerada = true;
-    const int numeros[4][2] = { { 0, -1 }, { 1, -1 }, { 0, 1 }, { 1, 0 } };
+    const int numeros[4][2] = { { 0, -1 }, { 1, -1 }, { 0, 1 }, { 0, 1 } };
     for (int r = 0; r < 8; r++) {
       Rota& rota = rotas[r];
       rota.qtdEtapas = numeros[r % 4][1] < 0 ? 1 : 2;
+      rota.paralelo = r % 4 == 3;
       for (int e = 0; e < rota.qtdEtapas; e++) {
         Etapa& etapa = rota.etapas[e];
         etapa.numero = numeros[r % 4][e];
@@ -1839,7 +1841,11 @@ struct Voz {
         Rota& rota = rotas[usadas[g]];
         double xe = rota.somaE[i];
         double xd = rota.somaD[i];
-        for (int k = 0; k < rota.qtdEtapas; k++) {
+        if (rota.paralelo) {
+          // Média (não soma): com os 2 filtros desligados o volume fica igual às outras rotas
+          xe = 0.5 * (rota.etapas[0].par[0].processar(xe, k1) + rota.etapas[1].par[0].processar(xe, k2));
+          xd = 0.5 * (rota.etapas[0].par[1].processar(xd, k1) + rota.etapas[1].par[1].processar(xd, k2));
+        } else for (int k = 0; k < rota.qtdEtapas; k++) {
           Etapa& etapa = rota.etapas[k];
           const Coefs& cf = etapa.numero == 0 ? k1 : k2;
           xe = etapa.par[0].processar(xe, cf);
@@ -3274,7 +3280,7 @@ bool temInvalido(int tamanho) {
 // ================= Funções que o JavaScript chama =================
 
 // Versão do motor em C++ (sobe a cada etapa; o JavaScript mostra no console).
-EXPORTAR int versao() { return 11; }
+EXPORTAR int versao() { return 12; }
 
 static void efeitoZerar(int ef); // (mais abaixo)
 static void iniciarF4();         // (no fim)

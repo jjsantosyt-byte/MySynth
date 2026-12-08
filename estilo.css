@@ -1053,7 +1053,7 @@ h1 {
   min-width: 0;
 }
 
-/* Botão de rota de filtro (F1, F2, F1→F2, F2→F1): tocar troca */
+/* Botão de rota de filtro (F1, F2, F1→F2, F1+F2): tocar troca */
 .chave.rota {
   flex: 0 0 auto;
   min-width: 44px;

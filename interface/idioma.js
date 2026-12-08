@@ -184,7 +184,7 @@ const TEXTOS = new Map(
     'Passa pelo Filtro 1': 'Goes through Filter 1',
     'Passa pelo Filtro 2': 'Goes through Filter 2',
     'Passa pelo Filtro 1 e depois pelo Filtro 2': 'Goes through Filter 1, then Filter 2',
-    'Passa pelo Filtro 2 e depois pelo Filtro 1': 'Goes through Filter 2, then Filter 1',
+    'Passa pelos Filtros 1 e 2 ao mesmo tempo (paralelo)': 'Goes through Filters 1 and 2 at the same time (parallel)',
 
     // LFO
     'Serra ↑': 'Saw ↑',

@@ -167,7 +167,7 @@ const estado = {
     filtroTipo: 'lp24',
     filtro2Ligado: false, // Filtro 2
     filtro2Tipo: 'lp24',
-    rotaOsc: 'f1', // rota de filtro do oscilador: 'f1', 'f2', 'f12' (1→2) ou 'f21' (2→1)
+    rotaOsc: 'f1', // rota de filtro do oscilador: 'f1', 'f2', 'f12' (1→2) ou 'fp' (1+2 em paralelo)
     rotaRuido: 'f1', // rota de filtro do ruído
     modo: 'poly', // 'mono' ou 'poly'
     vozes: 8, // quantas notas ao mesmo tempo (Poly)
@@ -302,6 +302,10 @@ function aplicarSom(som, { manterNotas = false } = {}) {
   // Estado (as ligações são trocadas no lugar: a tela de modulação usa a mesma lista)
   Object.assign(estado.parametros, novo.parametros);
   Object.assign(estado.opcoes, novo.opcoes);
+  // Rota antiga F2→F1 soava igual à F1→F2 (filtros lineares): vira F1→F2
+  for (const nome of Object.keys(estado.opcoes)) {
+    if (/^rota/.test(nome) && estado.opcoes[nome] === 'f21') estado.opcoes[nome] = 'f12';
+  }
   for (const id of Object.keys(estado.fontes)) Object.assign(estado.fontes[id], novo.fontes[id]);
   for (const id of Object.keys(estado.efeitos)) Object.assign(estado.efeitos[id], novo.efeitos[id]);
   estado.ligacoes.splice(0, estado.ligacoes.length, ...novo.ligacoes);
@@ -1523,21 +1527,21 @@ for (const f of FILTROS) {
 }
 
 // ---------- Rotas de filtro (botões nos osciladores e no One Shot) ----------
-// Tocar troca: F1 → F2 → F1→F2 → F2→F1 → F1...
-const ROTAS = ['f1', 'f2', 'f12', 'f21'];
-const NOMES_ROTA = { f1: 'F1', f2: 'F2', f12: 'F1→F2', f21: 'F2→F1' };
+// Tocar troca: F1 → F2 → F1→F2 → F1+F2 (paralelo) → F1...
+const ROTAS = ['f1', 'f2', 'f12', 'fp'];
+const NOMES_ROTA = { f1: 'F1', f2: 'F2', f12: 'F1→F2', fp: 'F1+F2' };
 const EXPLICACAO_ROTA = {
   f1: 'Passa pelo Filtro 1',
   f2: 'Passa pelo Filtro 2',
   f12: 'Passa pelo Filtro 1 e depois pelo Filtro 2',
-  f21: 'Passa pelo Filtro 2 e depois pelo Filtro 1',
+  fp: 'Passa pelos Filtros 1 e 2 ao mesmo tempo (paralelo)',
 };
 
 document.querySelectorAll('[data-rota]').forEach((botao) => {
   const opcao = botao.dataset.rota; // 'rotaOsc' ou 'rotaRuido'
   const mostrar = () => {
     const rota = estado.opcoes[opcao];
-    botao.textContent = NOMES_ROTA[rota];
+    botao.textContent = NOMES_ROTA[rota] ?? NOMES_ROTA.f12;
     botao.setAttribute('aria-label', `Rota de filtro: ${EXPLICACAO_ROTA[rota]}. Toque para trocar.`);
   };
   botao.addEventListener('click', () => {

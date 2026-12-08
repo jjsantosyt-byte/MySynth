@@ -295,7 +295,7 @@ class ProcessadorSynth extends AudioWorkletProcessor {
     this.tabelas = new Map(); // wavetables recebidas da tela (id → endereço no C++)
     this.tabelasSoltas = []; // substituídas/esquecidas: apagadas quando ninguém mais usa
 
-    // Rota de filtro do ruído: 'f1', 'f2', 'f12' (1 depois 2) ou 'f21' (2 depois 1)
+    // Rota de filtro do ruído: 'f1', 'f2', 'f12' (1 depois 2) ou 'fp' (1 e 2 em paralelo)
     this.rotaRuido = 'f1';
     // One Shot: um ruído ou um som gravado (o nível é o parâmetro "ruido")
     this.ruidoLigado = false;
