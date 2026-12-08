@@ -7,3 +7,6 @@ mysynth-presets.synth
 # Cópia Webaudio/ (régua): só o app vai para o GitHub
 Webaudio/.claude/
 Webaudio/CLAUDE.md
+
+# Arquivos da loja guardados no PC (prints, .aab assinados): nao vao para o GitHub publico
+MySynthApp/
