@@ -103,8 +103,19 @@ const TEXTOS = new Map(
     'Gravar o que eu tocar (.wav)': 'Record what I play (.wav)',
     'Sobre o MySynth': 'About MySynth',
     'Idioma · Language': 'Language · Idioma',
-    'Tamanho do teclado e oitavas, letras do teclado do computador, qualidade do som, vibração e restaurar tudo.':
-      'Keyboard size and octaves, computer keyboard letters, sound quality, vibration and reset everything.',
+    'Letras do teclado do computador, qualidade do som, vibração e restaurar tudo.':
+      'Computer keyboard letters, sound quality, vibration and reset everything.',
+    // Página "Teclado" e tamanho das teclas
+    Teclado: 'Keyboard',
+    'Abrir o teclado em tela cheia': 'Open the full-screen keyboard',
+    'Voltar ao synth': 'Back to the synth',
+    Teclas: 'Keys',
+    Pequenas: 'Small',
+    Médias: 'Medium',
+    Grandes: 'Large',
+    'Tamanho das teclas': 'Key size',
+    'Teclas menores mostram mais oitavas; maiores ficam mais fáceis de acertar com o dedo.':
+      'Smaller keys show more octaves; larger keys are easier to hit with your finger.',
     Tema: 'Theme',
     Básico: 'Basic',
     Comum: 'Standard',

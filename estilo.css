@@ -4803,3 +4803,77 @@ html[data-tema='claro'] .piano-roll .pr-ferramentas .pr-apagar:not(:disabled) {
     padding-right: 4px;
   }
 }
+
+/* ---------- Página "Teclado" (tela cheia; interface/pagina-teclado.js) ----------
+   As abas e os cartões somem; a barra de cima fica; o teclado ocupa o resto da altura.
+   Em cima do teclado: [‹ Synth] ... Teclas [Pequenas | Médias | Grandes]. */
+.barra-teclado {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.barra-teclado[hidden] {
+  display: none;
+}
+.barra-teclado .botao {
+  min-height: 40px;
+}
+.pt-voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pt-tamanho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.pt-rotulo {
+  font-size: 11px;
+  color: var(--texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.barra-teclado .grupo-botoes {
+  gap: 4px;
+}
+.barra-teclado .grupo-botoes .botao {
+  padding: 0 10px;
+}
+main.modo-teclado > .linha-abas,
+main.modo-teclado > .conteudo-aba {
+  display: none !important;
+}
+main.modo-teclado .teclado {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  margin-top: 0;
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .pt-rotulo,
+  .pt-voltar span {
+    display: none;
+  }
+  .barra-teclado .pt-voltar {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  /* Em pé não cabem 8 nomes na fileira: Piano roll e Teclado ficam só com o desenho
+     (o nome continua no title/aria-label) */
+  .abas {
+    gap: 3px;
+  }
+  .aba-piano-roll span {
+    display: none;
+  }
+  .aba-piano-roll {
+    min-width: 40px;
+    justify-content: center;
+  }
+}

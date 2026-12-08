@@ -550,6 +550,20 @@ filtros ao mesmo tempo e sai a MÉDIA dos dois (com os 2 desligados, mesmo volum
 C++: `Rota.paralelo` (rota 3). Ordem do botão: F1 → F2 → F1→F2 → F1+F2. Presets/arquivos antigos
 com 'f21' viram 'f12' (`aplicarSom` no principal.js; ponte.js também manda f21 como 2).
 
+**PÁGINA "TECLADO" + TAMANHO DAS TECLAS (08/12/2026, pedido de um testador, aprovado pelo dono, em
+teste):** `interface/pagina-teclado.js`. Botão `#botao-teclado` na fileira das abas, depois do Piano
+roll (cara de aba, sem `data-aba`). Abre = `main.modo-teclado`: abas/fichas/cartões somem, a barra de
+cima fica (preset, Hold, oitava, volume) e o MESMO `#teclado` ocupa o resto da altura; barra
+`.barra-teclado` em cima dele: [‹ Synth] ... TECLAS [Pequenas | Médias | Grandes]. ‹ Synth ou Esc
+voltam (Esc olha na captura: janela/menu/piano roll abertos fecham primeiro). Tamanho das teclas
+(`mysynth.teclas.v1` 'p'|'m'|'g'; largura mínima da tecla branca 34/48/68 px, máx. 6/4/4 oitavas;
+Médias = como antes): vale para o teclado da página e o de baixo; também nas Configurações (seção
+"Tamanho das teclas", troca na hora; saiu do "Em breve"). `mudarTamanhoTeclas` avisa com o evento
+'tamanho-teclas' → `montarTeclado()`; `limitarOitavaBase` não deixa passar do C8. Em pé ≤ 640,
+Piano roll e Teclado ficam só com o desenho (8 nomes não cabem na fileira). Medido: 800×360 (Médias
+2 oitavas, Pequenas 3, Grandes 1), 640×360, 393×760 e 852×393 em inglês sem passar da tela; tocar
+acende/apaga a tecla; sem erros. Escala musical (destacar notas de um tom): talvez depois.
+
 **REVISÃO DA TELA DEITADO 800×360 / 640×360 (29/09/2026, R1–R7 aprovados pelo dono, em teste).**
 Bloco "CELULAR DEITADO ESTREITO" no fim do estilo.css: "médio" = deitado até 840 px de largura;
 "menor" = deitado até 700 px. O iPhone (852) NÃO muda (só as setas das Vozes, maiores).

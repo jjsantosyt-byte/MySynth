@@ -11,6 +11,7 @@ import { IDIOMA, mudarIdioma } from './idioma.js';
 import { TEMA, TEMAS, NOMES_TEMAS, mudarTema } from './tema.js';
 import { medidor } from './medidor.js';
 import { icone } from './icones.js';
+import { botoesTamanhoTeclas } from './pagina-teclado.js';
 
 export function criarMenuApp() {
   const botao = document.getElementById('botao-logo');
@@ -125,12 +126,20 @@ export function criarMenuApp() {
     )
   );
 
+  // Tamanho das teclas (o mesmo da página "Teclado"; troca na hora, sem recarregar)
+  const secaoTeclas = criar('section', 'config-secao');
+  secaoTeclas.append(
+    criar('h3', 'config-titulo', 'Tamanho das teclas'),
+    botoesTamanhoTeclas(),
+    criar('p', 'config-texto', 'Teclas menores mostram mais oitavas; maiores ficam mais fáceis de acertar com o dedo.')
+  );
+
   const secaoBreve = criar('section', 'config-secao');
   secaoBreve.appendChild(criar('h3', 'config-titulo', 'Em breve'));
   secaoBreve.appendChild(
-    criar('p', 'config-texto', 'Tamanho do teclado e oitavas, letras do teclado do computador, qualidade do som, vibração e restaurar tudo.')
+    criar('p', 'config-texto', 'Letras do teclado do computador, qualidade do som, vibração e restaurar tudo.')
   );
-  janelaConfig.corpo.append(secaoIdioma, secaoTema, secaoMedidor, secaoBreve);
+  janelaConfig.corpo.append(secaoIdioma, secaoTema, secaoTeclas, secaoMedidor, secaoBreve);
 
   function abrirConfiguracoes() {
     marcarIdioma();

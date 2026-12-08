@@ -26,6 +26,7 @@ import { criarSeletor } from './interface/seletor.js';
 import { criarModulacao, NOMES_DESTINOS } from './interface/modulacao.js';
 import { criarEditorLfo, caminhoDoDesenho } from './interface/lfo-desenho.js';
 import { criarPianoRoll } from './interface/piano-roll.js';
+import { criarPaginaTeclado, larguraTecla, maxOitavas } from './interface/pagina-teclado.js';
 import { envelopeArrastavel } from './interface/envelope-arrastar.js';
 import { icone, botaoComIcone } from './interface/icones.js';
 import { criarHistorico } from './interface/historico.js';
@@ -2096,10 +2097,16 @@ document.addEventListener('keyup', (evento) => {
 // Janela perdeu o foco (ex.: trocou de programa com a tecla apertada): solta tudo.
 window.addEventListener('blur', () => soltarTudo());
 
-// Quantas oitavas cabem com teclas de pelo menos ~48 px de largura.
+// Quantas oitavas cabem com teclas de pelo menos a largura escolhida em "Tamanho das teclas"
+// (Médias = 48 px, até 4 oitavas, como sempre foi; ver interface/pagina-teclado.js).
 function oitavasQueCabem() {
-  const brancasQueCabem = Math.floor(teclado.clientWidth / 48);
-  return Math.min(4, Math.max(1, Math.floor((brancasQueCabem - 1) / 7)));
+  const brancasQueCabem = Math.floor(teclado.clientWidth / larguraTecla());
+  return Math.min(maxOitavas(), Math.max(1, Math.floor((brancasQueCabem - 1) / 7)));
+}
+
+// Se a última oitava passaria do C8 (ex.: teclas pequenas mostrando mais oitavas), desce o começo.
+function limitarOitavaBase() {
+  estado.oitavaBase = Math.max(0, Math.min(estado.oitavaBase, 8 - estado.qtdOitavas));
 }
 
 // Nota MIDI da primeira tecla (C3 = 48).
@@ -2110,6 +2117,7 @@ function notaInicial() {
 function montarTeclado() {
   soltarTudo();
   estado.qtdOitavas = oitavasQueCabem();
+  limitarOitavaBase();
   const totalBrancas = estado.qtdOitavas * 7 + 1; // +1 = o C do final
   const primeira = notaInicial();
   teclado.innerHTML = '';
@@ -2246,6 +2254,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 montarTeclado();
+
+// ---------- Página "Teclado" (tela cheia) e tamanho das teclas ----------
+// Abrir/fechar a página e trocar o tamanho das teclas refazem o teclado (quantas oitavas cabem).
+criarPaginaTeclado({ aoMudar: () => montarTeclado() });
+window.addEventListener('tamanho-teclas', () => montarTeclado());
 
 // ---------- Presets (barra de cima) ----------
 // Criado por último: tudo que foi feito até aqui (montar a tela) não conta como "mexeu no som".
