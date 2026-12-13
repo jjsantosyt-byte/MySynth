@@ -395,14 +395,15 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
        (hoje o motor C++ é UM synth: precisaria de várias instâncias ou "canais").
      - EXPORTAR PARA MIDI (.mid): baixar as notas do piano roll como arquivo MIDI para abrir no FL
        Studio e em outras DAWs (BPM junto). Não mexe no motor; só a tela monta o arquivo.
-     - (07/12/2026, ANOTADO a pedido do dono, ainda NÃO fazer) MÚSICA DE EXEMPLO na 1ª vez: o loop
-       que ele mostrou num print (4 compassos, 113 BPM, acordes em Si maior com cromatismos) vem
-       pronto SÓ na primeira vez que abrir o piano roll (sem nada guardado). Transcrição do print
-       [início, duração, nota] em tempos: [0,3.5,64] [0.5,3.5,68] [0.75,3.5,71] [0.75,3.5,75]
-       [1.5,2.5,78] [4,1.5,77] [4,3.5,63] [4.5,2,73] [4.75,1.75,70] [5,2.75,67] [6,2,77] [7,1,73]
-       [7,0.75,70] [8,4,61] [8.25,3.25,68] [8.5,3.25,71] [8.75,3.25,75] [9.5,2,64] [12,2,76]
-       [12,2,73] [12,2,69] [12,2,66] [13,1,71] [14,2,75] [14,2,69] [14,2,66] [14,2,59]
-       (conferir com o dono antes; notas fora do print podem faltar).
+     - MÚSICA DE EXEMPLO na 1ª vez (13/12/2026, FEITA, em teste): `EXEMPLO_NOTAS`/`EXEMPLO_BPM` (113)
+       no piano-roll.js, o loop de 4 compassos do print do dono (27 notas; falta ele conferir de
+       ouvido). Só sem nada guardado em `mysynth.pianoroll.v1`; como o app guarda logo ao abrir, quem
+       já tinha aberto o app antes (testadores) NÃO vê o exemplo. Apagou tudo = continua vazio.
+       Exemplo intacto: `centralizar` baixa as linhas para ele caber inteiro em pé.
+     PLANO DA 1.0 (13/12/2026, proposto ao dono; pediu para começar pela música de exemplo): exemplo →
+       completar presets → sons gravados no One Shot (o dono grava) → revisão final → versão 1.0
+       (hoje 0.9.<n> no preparar.sh). 1.1+: exportar MIDI, tom/escala, velocity. Teste fechado
+       cumprido (0.9.43, 0 falhas no vitals); dono orientado a solicitar a produção.
      - (07/12/2026, ANOTADO, ainda NÃO fazer) BOTÃO DE CONFIGURAÇÕES do piano roll (engrenagem): abre
        um painel com Grade (sai da barra), Key (tônica + escala), "Snap to scale" (criar/mover nota
        gruda nas notas da escala) e "Scale highlighting" (linhas da escala destacadas na grade).

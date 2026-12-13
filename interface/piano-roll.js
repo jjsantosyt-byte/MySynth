@@ -42,6 +42,23 @@ const GRADES = [
   [0.25, '1/16'],
   [0, 'Off'],
 ];
+
+// Música de exemplo (do dono): 4 compassos de acordes. Só aparece na PRIMEIRA vez, quando não há
+// nada guardado no aparelho. Depois disso vale o que a pessoa deixou (inclusive vazio).
+const EXEMPLO_BPM = 113;
+const EXEMPLO_NOTAS = [
+  // Compasso 1
+  [0, 3.5, 64], [0.5, 3.5, 68], [0.75, 3.5, 71], [0.75, 3.5, 75], [1.5, 2.5, 78],
+  // Compasso 2
+  [4, 1.5, 77], [4, 3.5, 63], [4.5, 2, 73], [4.75, 1.75, 70], [5, 2.75, 67], [6, 2, 77],
+  [7, 1, 73], [7, 0.75, 70],
+  // Compasso 3
+  [8, 4, 61], [8.25, 3.25, 68], [8.5, 3.25, 71], [8.75, 3.25, 75], [9.5, 2, 64],
+  // Compasso 4
+  [12, 2, 76], [12, 2, 73], [12, 2, 69], [12, 2, 66], [13, 1, 71],
+  [14, 2, 75], [14, 2, 69], [14, 2, 66], [14, 2, 59],
+];
+
 const DURACAO_MIN_LIVRE = 1 / 16; // menor nota com a grade em Off (em tempos)
 const TOQUE_DUPLO = 350; // ms entre 2 toques na mesma nota = apagar
 const OUVIR_AO_CRIAR = 250; // ms que a nota soa quando é criada
@@ -109,7 +126,7 @@ function lerGuardado() {
 
 export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSom }) {
   const guardado = lerGuardado();
-  let notas = guardado?.notas ?? []; // sem nada guardado: começa vazio (decisão do dono)
+  let notas = guardado?.notas ?? EXEMPLO_NOTAS.map((n) => [...n]); // 1ª vez: a música de exemplo
   // Tamanho do loop (em tempos): AUTOMÁTICO, até o fim do compasso onde a última nota termina
   // (mín. 1 compasso). Ex.: a última nota acaba no meio do compasso 3 = loop de 3 compassos.
   function comprimento() {
@@ -136,7 +153,7 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   let ultimoToque = null; // { nota, quando }: para o toque duplo que apaga
   const historico = []; // Desfazer: "fotos" das notas de antes de cada mudança
   let esperaGuardar = 0; // (o seletor do BPM já chama guardar() ao nascer)
-  let bpm = guardado?.bpm ?? 120;
+  let bpm = guardado?.bpm ?? EXEMPLO_BPM;
   let tocando = false;
   let relogio = null; // { posicao, tempo, bpm }: onde a música estava num instante do relógio
   let synthComNotas = null; // o motor que já recebeu as notas
@@ -641,6 +658,11 @@ export function criarPianoRoll({ obterSynth, obterContexto, ligarSom, garantirSo
   function centralizar(m) {
     const alturas = notas.map((n) => n[2]);
     const meio = alturas.length ? (Math.max(...alturas) + Math.min(...alturas)) / 2 : 60;
+    // Música de exemplo ainda intacta: linhas mais baixas, se precisar, para ela aparecer inteira
+    if (JSON.stringify(notas) === JSON.stringify(EXEMPLO_NOTAS)) {
+      const linhas = Math.max(...alturas) - Math.min(...alturas) + 2; // (+ meia linha de folga de cada lado)
+      vista.linha = Math.max(LINHA_MIN, Math.min(vista.linha, m.alturaGrade / linhas));
+    }
     vista.y = (NOTA_MAX - meio + 0.5) * vista.linha - m.alturaGrade / 2;
   }
   // Zoom (fx de lado, fy em pé) mantendo parado o ponto (px, py) que está debaixo do dedo/mouse
