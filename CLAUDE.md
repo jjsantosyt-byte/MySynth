@@ -396,7 +396,7 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      - EXPORTAR PARA MIDI (.mid): baixar as notas do piano roll como arquivo MIDI para abrir no FL
        Studio e em outras DAWs (BPM junto). Não mexe no motor; só a tela monta o arquivo.
      - MÚSICA DE EXEMPLO na 1ª vez (13/12/2026, FEITA, em teste): `EXEMPLO_NOTAS`/`EXEMPLO_BPM` (113)
-       no piano-roll.js, o loop de 4 compassos do print do dono (27 notas; falta ele conferir de
+       no piano-roll.js, o loop de 4 compassos do print do dono (27 notas, CONFERIDAS pelo dono de
        ouvido). Só sem nada guardado em `mysynth.pianoroll.v1`; como o app guarda logo ao abrir, quem
        já tinha aberto o app antes (testadores) NÃO vê o exemplo. Apagou tudo = continua vazio.
        Exemplo intacto: `centralizar` baixa as linhas para ele caber inteiro em pé.
