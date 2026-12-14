@@ -67,7 +67,10 @@
     "Harp Pluck.synth",
     "Strings Pad.synth",
     "Toy Piano.synth",
-    "Bubble Pluck.synth"
+    "Bubble Pluck.synth",
+    "Glass Pluck.synth",
+    "Velvet Keys.synth",
+    "Horizon Pad.synth"
   ],
   "usuario": []
 }

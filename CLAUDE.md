@@ -403,7 +403,9 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
      PLANO DA 1.0 (13/12/2026, proposto ao dono; pediu para começar pela música de exemplo): exemplo →
        completar presets → sons gravados no One Shot (o dono grava) → revisão final → versão 1.0
        (hoje 0.9.<n> no preparar.sh). 1.1+: exportar MIDI, tom/escala, velocity. Teste fechado
-       cumprido (0.9.43, 0 falhas no vitals); dono orientado a solicitar a produção.
+       cumprido (0.9.43, 0 falhas no vitals). 14/12/2026: produção RECUSADA ("more testing
+       required": pouco uso e/ou pouco feedback); ativos por dia < 12. Novo pedido a partir de
+       ~28/12/2026: mais testadores de verdade, comentários na Play Store e 2–3 atualizações.
      - (07/12/2026, ANOTADO, ainda NÃO fazer) BOTÃO DE CONFIGURAÇÕES do piano roll (engrenagem): abre
        um painel com Grade (sai da barra), Key (tônica + escala), "Snap to scale" (criar/mover nota
        gruda nas notas da escala) e "Scale highlighting" (linhas da escala destacadas na grade).
@@ -419,6 +421,8 @@ Um synth wavetable no estilo Serum e Vital, pensado para toque:
        round 6 APROVADO: Organ Bass (Baixo), Vocal Lead (Lead) e Harp Pluck (Pluck) → 54 presets.
        round 7 RECUSADO pelo dono (não usar de novo): Dark Pad, Clav e Chord Stab.
        round 8 APROVADO: Strings Pad (Pad), Toy Piano (Keys) e Bubble Pluck (Pluck) → 57 presets.
+       round 9 APROVADO (14/12/2026): Glass Pluck (Pluck; FM ← B quase 7×), Velvet Keys (Keys) e Horizon
+       Pad (Pad) → 60 presets. Falta para a meta: 2 em Outros (round 10: Clap e Tom, propostos).
        META DO DONO (07/12/2026): 10 por categoria (Lead, Pluck, Keys, Pad, Baixo); FX e Outros só 5.
        Demos gravadas tocando o piano roll do próprio app num Chrome sem tela (playwright).
      Outras levantadas pelo Claude (não pedidas): velocity, mais de uma música guardada, gravar
